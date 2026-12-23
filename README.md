@@ -299,6 +299,21 @@ p camera.rollout(3)[:pixels].sizes # [3, 3, 64, 64]
 camera.close
 ```
 
+Filmy z uczenia nagrywają `PixelRenderTransform` i `VideoRecorder` z rbtorchrl_ai. Działają z `wrap`, `wrap_vector`
+(nagrywane jest pierwsze środowisko) i `wrap_multi_agent`:
+
+```ruby
+source = RbMuJoCoGymAI.make('FetchReach-v4', render_mode: 'rgb_array', width: 64, height: 48)
+recorder = RbTorchRLAI::Record::VideoRecorder.new(nil) # zamiast nil podaj dziennik, np. TensorboardLogger
+filmed = RbTorchRLAI::Envs::TransformedEnv.new(RbMuJoCoGymAI::TorchRL.wrap(source, seed: 0),
+                                               RbTorchRLAI::Envs::PixelRenderTransform.new, recorder)
+filmed.rollout(3)
+p recorder.frames.sizes # [4, 48, 64, 3]
+filmed.close
+```
+
+Stanu MuJoCo nie ma w zapisie uczenia, więc po wznowieniu trenera środowiska zaczynają nowe epizody.
+
 Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch, a na zbiorze Adroit na czterech). Inne ziarno daje inny wynik.
 
 | Przykład | Metoda | Czas | Wynik |
