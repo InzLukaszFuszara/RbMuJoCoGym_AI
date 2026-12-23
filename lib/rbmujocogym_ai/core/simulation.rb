@@ -1,0 +1,162 @@
+# frozen_string_literal: true
+
+module RbMuJoCoGymAI
+  # Model i stan MuJoCo z dostępem do elementów po nazwie. Położenia i prędkości są tablicami Float.
+  class Simulation
+    OBJECTS = { body: [MuJoCo::MJOBJ_BODY, :nbody], joint: [MuJoCo::MJOBJ_JOINT, :njnt],
+                geom: [MuJoCo::MJOBJ_GEOM, :ngeom], site: [MuJoCo::MJOBJ_SITE, :nsite],
+                camera: [MuJoCo::MJOBJ_CAMERA, :ncam], actuator: [MuJoCo::MJOBJ_ACTUATOR, :nu],
+                sensor: [MuJoCo::MJOBJ_SENSOR, :nsensor] }.freeze
+    QPOS_SIZES = { MuJoCo::MJJNT_FREE => 7, MuJoCo::MJJNT_BALL => 4 }.freeze
+    QVEL_SIZES = { MuJoCo::MJJNT_FREE => 6, MuJoCo::MJJNT_BALL => 3 }.freeze
+
+    attr_reader :model, :data, :qpos, :qvel, :ctrl, :xpos, :xquat, :site_xpos, :site_xmat, :sensordata, :cfrc_ext
+
+    def initialize(path)
+      raise ModelError, "File #{path} does not exist" unless File.exist?(path)
+
+      message = +''
+      @model = MuJoCo.mj_load_xml(path, nil, message, 1000) or raise ModelError, "#{path}: #{message}"
+      @data = MuJoCo.mj_make_data(model)
+      @memory = [model, data]
+      ObjectSpace.define_finalizer(self, self.class.release(@memory))
+      cache_views
+      @ids = {}
+    end
+
+    # Zwalnia pamięć C dokładnie raz: z close albo przy usuwaniu obiektu.
+    def self.release(memory)
+      proc do
+        model, data = memory.shift(2)
+        MuJoCo.mj_delete_data(data) if data
+        MuJoCo.mj_delete_model(model) if model
+      end
+    end
+
+    def close = self.class.release(@memory).call
+    def closed? = @memory.empty?
+
+    def step(count = 1) = count.times { MuJoCo.mj_step(model, data) }
+    def forward = MuJoCo.mj_forward(model, data)
+
+    # Stan początkowy modelu, razem ze sterowaniem i pamięcią solvera.
+    def reset_data = MuJoCo.mj_reset_data(model, data)
+    def timestep = model.opt.timestep
+
+    # Ustawia położenia i prędkości, a potem przelicza wielkości zależne.
+    def set_state(positions, velocities)
+      { qpos => positions, qvel => velocities }.each do |view, values|
+        raise ArgumentError, "Expected #{view.size} values, got #{values.size}" unless view.size == values.size
+
+        view.replace(values)
+      end
+      forward
+    end
+
+    # Numer elementu o podanej nazwie, np. id(:site, 'robot0:grip').
+    def id(type, name)
+      @ids[[type, name]] ||= MuJoCo.mj_name2id(model, OBJECTS.fetch(type).first, name).tap do |number|
+        raise ArgumentError, "The model has no #{type} named #{name}" if number.negative?
+      end
+    end
+
+    # Nazwy elementów w kolejności numerów. Elementy bez nazwy są pominięte.
+    def names(type)
+      object, count = OBJECTS.fetch(type)
+      Array.new(model.public_send(count)) { |index| MuJoCo.mj_id2name(model, object, index) }.compact.reject(&:empty?)
+    end
+
+    # Wiersz macierzy z modelu lub stanu jako tablica.
+    def row(view, index) = view.row(index).to_a
+
+    def body_xpos(name) = row(xpos, id(:body, name))
+    def site_position(name) = row(site_xpos, id(:site, name))
+    def site_rotation(name) = row(site_xmat, id(:site, name)).each_slice(3).to_a
+
+    # Prędkości punktu: liniowa i kątowa.
+    def site_velocity(name)
+      count = model.nv
+      linear, angular = @jacobians ||= Array.new(2) { FFI::MemoryPointer.new(:double, 3 * count) }
+      MuJoCo.mj_jac_site(model, data, linear, angular, id(:site, name))
+      velocities = qvel.to_a
+      [linear, angular].map do |jacobian|
+        jacobian.read_array_of_double(3 * count).each_slice(count).map { |line| Vec.dot(line, velocities) }
+      end
+    end
+
+    def joint_qpos(name) = read(qpos, qpos_range(name))
+    def joint_qvel(name) = read(qvel, qvel_range(name))
+    def set_joint_qpos(name, values) = write(qpos, qpos_range(name), values)
+    def set_joint_qvel(name, values) = write(qvel, qvel_range(name), values)
+
+    # Położenia i prędkości wszystkich stawów, których nazwa zaczyna się od "robot".
+    def robot_state
+      @robot_indices ||= begin
+        joints = names(:joint).select { |name| name.start_with?('robot') }
+        [joints.flat_map { |name| qpos_range(name).to_a }, joints.flat_map { |name| qvel_range(name).to_a }]
+      end
+      [qpos.to_a.values_at(*@robot_indices[0]), qvel.to_a.values_at(*@robot_indices[1])]
+    end
+
+    # Położenie i obrót ciała mocap.
+    def set_mocap(name, position, rotation)
+      index = model.body_mocapid[id(:body, name)]
+      data.mocap_pos.row(index).replace(position)
+      data.mocap_quat.row(index).replace(rotation)
+    end
+
+    # Pary [numer mocap, numer ciała] połączone więzami typu weld.
+    def mocap_welds
+      @mocap_welds ||= weld_ids.map do |index|
+        first = model.eq_obj1id[index]
+        second = model.eq_obj2id[index]
+        mocap = model.body_mocapid[first]
+        mocap == -1 ? [model.body_mocapid[second], first] : [mocap, second]
+      end
+    end
+
+    # Usuwa przesunięcie zapisane w więzach, które ciągną robota za ciałem mocap.
+    def reset_mocap_welds
+      weld_ids.each do |index|
+        weld = model.eq_data.row(index)
+        3.times { |axis| weld[3 + axis] = weld[axis] }
+        [1.0, 0.0, 0.0, 0.0].each_with_index { |value, offset| weld[6 + offset] = value }
+      end
+      forward
+    end
+
+    private
+
+    def cache_views
+      %i[qpos qvel ctrl xpos xquat site_xpos site_xmat sensordata cfrc_ext].each do |name|
+        instance_variable_set(:"@#{name}", data.public_send(name))
+      end
+    end
+
+    def weld_ids
+      return [] if model.nmocap.zero?
+
+      @weld_ids ||= (0...model.neq).select { |index| model.eq_type[index] == MuJoCo::MJEQ_WELD }
+    end
+
+    def qpos_range(name) = joint_range(name, :jnt_qposadr, QPOS_SIZES)
+    def qvel_range(name) = joint_range(name, :jnt_dofadr, QVEL_SIZES)
+
+    def joint_range(name, address, sizes)
+      (@ranges ||= {})[[address, name]] ||= begin
+        joint = id(:joint, name)
+        start = model.public_send(address)[joint]
+        start...(start + sizes.fetch(model.jnt_type[joint], 1))
+      end
+    end
+
+    def read(view, range) = range.map { |index| view[index] }
+
+    def write(view, range, values)
+      values = Array(values)
+      raise ArgumentError, "Expected #{range.size} values, got #{values.size}" unless values.size == range.size
+
+      range.zip(values) { |index, value| view[index] = value }
+    end
+  end
+end

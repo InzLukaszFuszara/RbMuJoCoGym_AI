@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+module RbMuJoCoGymAI
+  # Opis zarejestrowanego środowiska.
+  EnvSpec = Struct.new(:id, :entry_point, :max_episode_steps, :kwargs, keyword_init: true)
+
+  # Rejestr środowisk o identyfikatorach takich jak w Gymnasium-Robotics.
+  module Registry
+    @specs = {}
+
+    module_function
+
+    def register(id, entry_point, max_episode_steps: nil, **kwargs)
+      @specs[id] = EnvSpec.new(id: id, entry_point: entry_point, max_episode_steps: max_episode_steps,
+                               kwargs: kwargs.freeze).freeze
+    end
+
+    def spec(id)
+      @specs.fetch(id) { raise UnknownEnvironmentError, "Unknown environment #{id}#{hint(id)}" }
+    end
+
+    def ids = @specs.keys.sort
+
+    def hint(id)
+      name = id.to_s.sub(/-v\d+\z/, '')
+      similar = ids.select { |known| known.sub(/-v\d+\z/, '') == name }
+      similar.empty? ? ', see RbMuJoCoGymAI.env_ids' : ", available: #{similar.join(', ')}"
+    end
+    private_class_method :hint
+  end
+
+  module_function
+
+  # Tworzy środowisko z rejestru. kwargs zastępują zarejestrowane opcje, np. reward_type: 'dense'.
+  # max_episode_steps: false wyłącza limit kroków.
+  def make(id, max_episode_steps: nil, **kwargs)
+    spec = Registry.spec(id)
+    env = spec.entry_point.new(**spec.kwargs, **kwargs)
+    env.spec = spec
+    limit = max_episode_steps.nil? ? spec.max_episode_steps : max_episode_steps
+    limit ? Wrappers::TimeLimit.new(env, max_episode_steps: limit) : env
+  end
+
+  # Dodaje własne środowisko: register('MyEnv-v0', MyEnv, max_episode_steps: 100, opcja: 1).
+  def register(id, entry_point, **options) = Registry.register(id, entry_point, **options)
+
+  # Identyfikatory wszystkich środowisk.
+  def env_ids = Registry.ids
+end

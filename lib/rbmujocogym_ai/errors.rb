@@ -1,0 +1,15 @@
+# frozen_string_literal: true
+
+module RbMuJoCoGymAI
+  # Klasa bazowa błędów gema.
+  class Error < StandardError; end
+
+  # Nieznany identyfikator środowiska.
+  class UnknownEnvironmentError < Error; end
+
+  # Wywołano step przed reset albo po zakończeniu epizodu.
+  class ResetNeededError < Error; end
+
+  # MuJoCo nie wczytało modelu.
+  class ModelError < Error; end
+end

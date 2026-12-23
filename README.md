@@ -1,0 +1,205 @@
+# RbMuJoCoGym_AI
+
+Gem `rbmujocogym_ai` to port biblioteki [Gymnasium-Robotics](https://github.com/Farama-Foundation/Gymnasium-Robotics)
+do Ruby: środowiska robotyczne do uczenia ze wzmocnieniem. Symulację liczy MuJoCo przez gem
+[rb_mujoco](https://rubygems.org/gems/rb_mujoco), a obserwacje są tensorami
+[rbtorch_ai](https://rubygems.org/gems/rbtorch_ai). Python nie jest potrzebny.
+
+Dla tego samego ziarna i tych samych akcji środowiska dają te same przebiegi co Gymnasium-Robotics 1.4.3
+([szczegóły](#zgodność-z-gymnasium-robotics)). Gem nie zawiera jeszcze środowisk wielu agentów ani rysowania obrazu.
+Opisuje je [ROADMAP.md](ROADMAP.md).
+
+## Instalacja
+
+Potrzebujesz Ruby 3.1 lub nowszego oraz bibliotek:
+
+1. MuJoCo 4.2.0 i zmiennej `MUJOCO_LIB`, według
+   [instrukcji rb_mujoco](https://github.com/InzLukaszFuszara/RbMuJoCo_AI/blob/main/BUILDING_LINUX.md),
+2. LibTorch 2.15.0 i gema rbtorch_ai, według
+   [instrukcji rbtorch_ai](https://github.com/InzLukaszFuszara/RbTorch_AI/blob/main/BUILDING_LINUX.md).
+
+Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytorium:
+
+```sh
+gem build rbmujocogym_ai.gemspec
+gem install rbmujocogym_ai-0.5.0.gem
+```
+
+## Pierwsze kroki
+
+```ruby
+require 'rbmujocogym_ai'
+
+env = RbMuJoCoGymAI.make('FetchReach-v4')
+observation, _info = env.reset(seed: 42)
+p observation[:observation].sizes # [10]
+
+loop do
+  # Ruch w stronę celu: trzy przesunięcia chwytaka i rozwarcie palców.
+  offset = observation[:desired_goal] - observation[:achieved_goal]
+  action = [*RbMuJoCoGymAI::Tensors.floats(offset * 10.0), 0.0]
+  observation, _reward, terminated, truncated, info = env.step(action)
+  break p(info[:is_success]) if terminated || truncated # true
+end
+env.close
+```
+
+Akcja może być tablicą albo tensorem. `RbMuJoCoGymAI.env_ids` podaje wszystkie nazwy środowisk. Opcja
+`max_episode_steps: false` wyłącza limit kroków, a pozostałe opcje trafiają do konstruktora środowiska.
+
+## Środowiska
+
+| Rodzina | Nazwy | Zadanie |
+| --- | --- | --- |
+| Fetch | `FetchReach-v4`, `FetchPush-v4`, `FetchSlide-v4`, `FetchPickAndPlace-v4` | ramię sięga do celu, pcha, ślizga i podnosi klocek |
+| Shadow Hand | `HandReach-v3`, `HandManipulateBlock-v1`, `HandManipulateEgg-v1`, `HandManipulatePen-v1` oraz odmiany `Rotate…` i `Full` | dłoń ustawia palce albo obraca przedmiot |
+| Shadow Hand z dotykiem | `HandManipulateBlock_BooleanTouchSensors-v1`, `HandManipulateBlock_ContinuousTouchSensors-v1` i podobne | to samo z 92 czujnikami dotyku |
+| Labirynty | `PointMaze_UMaze-v3`, `AntMaze_UMaze-v5` oraz `Open`, `Medium`, `Large` z odmianami `Diverse_G` i `Diverse_GR` | kulka albo mrówka dociera do celu |
+| Adroit | `AdroitHandDoor-v2`, `AdroitHandHammer-v2`, `AdroitHandPen-v2`, `AdroitHandRelocate-v2` | dłoń otwiera drzwi, wbija gwóźdź, obraca długopis, przenosi piłkę |
+| Franka Kitchen | `FrankaKitchen-v1` | ramię wykonuje do siedmiu zadań w kuchni |
+
+Fetch, Shadow Hand i labirynty mają domyślnie nagrodę rzadką, a z dopiskiem `Dense` gęstą (`FetchPushDense-v4`).
+Adroit odwrotnie: domyślnie gęstą, a z dopiskiem `Sparse` rzadką (`AdroitHandDoorSparse-v2`).
+
+### Cele
+
+Obserwacja środowiska z celem to `Hash` z kluczami `:observation`, `:achieved_goal` i `:desired_goal`. Nagrodę można
+policzyć ponownie dla innego celu, także dla całego wsadu naraz:
+
+```ruby
+env = RbMuJoCoGymAI.make('FetchPush-v4')
+achieved = RbTorchAI.zeros([5, 3])
+p env.compute_reward(achieved, achieved + 1.0).sizes # [5]
+p env.compute_reward([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]) # 0.0
+env.close
+```
+
+### Labirynty
+
+W mapie 1 oznacza ścianę, 0 wolne pole, `'r'` miejsce startu, `'g'` cel, a `'c'` jedno i drugie.
+
+```ruby
+map = [[1, 1, 1, 1, 1],
+       [1, 'r', 0, 'g', 1],
+       [1, 1, 1, 1, 1]]
+env = RbMuJoCoGymAI.make('PointMaze_UMaze-v3', maze_map: map, continuing_task: false)
+env.reset(seed: 0)
+observation, = env.reset(options: { reset_cell: [1, 1], goal_cell: [1, 2] })
+p observation[:desired_goal].sizes # [2]
+env.close
+```
+
+### Kuchnia i Adroit
+
+```ruby
+kitchen = RbMuJoCoGymAI.make('FrankaKitchen-v1', tasks_to_complete: ['microwave', 'kettle'])
+_observation, info = kitchen.reset(seed: 0)
+p info[:tasks_to_complete].size # 2
+kitchen.close
+
+door = RbMuJoCoGymAI.make('AdroitHandDoor-v2')
+door.reset(seed: 0)
+state = door.env_state                         # zapis pełnego stanu
+door.step([0.0] * 28)
+door.reset(options: { initial_state: state })  # powrót do niego
+door.close
+```
+
+## Uczenie z RbTorchRL_AI
+
+`RbMuJoCoGymAI::TorchRL.wrap` zamienia środowisko na `EnvBase` z gema
+[rbtorchrl_ai](https://github.com/InzLukaszFuszara/RbTorchRL_AI). `Hindsight` dopisuje do epizodu kopie z celami, które
+zostały naprawdę osiągnięte (HER). Gem nie instaluje rbtorchrl_ai, więc dodaj go do swojego `Gemfile`.
+
+```ruby
+require 'rbmujocogym_ai/torchrl'
+
+source = RbMuJoCoGymAI.make('FetchReach-v4')
+env = RbMuJoCoGymAI::TorchRL.wrap(source, seed: 0)
+episode = env.rollout(50)
+p episode[:next, :reward].sizes # [50, 1]
+
+hindsight = RbMuJoCoGymAI::TorchRL::Hindsight.new(source, goals_per_step: 4, seed: 0)
+p hindsight.call(episode).batch_size # [250]
+env.close
+```
+
+Wyniki jednego przebiegu na jednym wątku CPU. Inne ziarno daje inny wynik.
+
+| Przykład | Metoda | Czas | Wynik |
+| --- | --- | --- | --- |
+| `ruby -Ilib examples/her_fetch_reach.rb` | SAC z HER (RbTorchRL_AI) | 72 s | osiągnięte cele: 0% przed uczeniem, 100% po 20 epizodach |
+| `ruby -Ilib examples/ppo_point_maze.rb` | PPO (RbTorchRL_AI) | 180 s | odległość od celu na końcu epizodu: 2,62 m przed uczeniem, 0,09 m po |
+| `ruby -Ilib examples/grpo_fetch_reach.rb` | SFT i GRPO (RbTransformersRL_AI) | 59 s | trzy polecenia modelu językowego przybliżają chwytak średnio o 1,8 cm, przed GRPO oddalały o 2,4 cm; wzorcowe polecenia dają 4,3 cm |
+
+Przykład GRPO wymaga Ruby 3.3 lub nowszego, tak jak rbtransformersrl_ai.
+
+## ROS 2 (opcjonalnie)
+
+`require 'rbmujocogym_ai/ros2'` wczytuje węzeł, który udostępnia środowisko programom ROS 2. Potrzebuje gema
+[rbros2](https://rubygems.org/gems/rbros2), a z `RBROS2_BACKEND=emulator` gema `rbros2_emulator`, który działa bez
+instalacji ROS 2. Bez tego pliku gem nie korzysta z ROS 2 i nie wymaga żadnego z nich.
+
+```rb
+require 'rbmujocogym_ai/ros2'
+
+RbROS2.init
+server = RbMuJoCoGymAI::Ros2::EnvNode.new(RbMuJoCoGymAI.make('FetchReach-v4'), seed: 0)
+RbROS2.spin(server.node)
+```
+
+| Nazwa | Typ | Znaczenie |
+| --- | --- | --- |
+| `~/action` | `std_msgs/msg/Float64MultiArray` | wejście, każda wiadomość to jeden krok |
+| `~/observation`, `~/achieved_goal`, `~/desired_goal` | `std_msgs/msg/Float64MultiArray` | wynik kroku, `~/observation` przychodzi na końcu |
+| `~/reward` | `std_msgs/msg/Float64` | nagroda |
+| `~/terminated`, `~/truncated`, `~/success` | `std_msgs/msg/Bool` | koniec epizodu, limit kroków, sukces |
+| `joint_states` | `sensor_msgs/msg/JointState` | położenia i prędkości stawów |
+| `~/reset` | usługa `std_srvs/srv/Trigger` | nowy epizod |
+
+Przykład regulatora w osobnym węźle: `RBROS2_BACKEND=emulator ruby -Ilib examples/ros2_env_node.rb`. Warstwę sprawdzono
+tylko na emulatorze, a nie na prawdziwym ROS 2.
+
+## Zgodność z Gymnasium-Robotics
+
+Plik `test/fixtures/gymnasium_robotics.json` zawiera wyniki oryginału 1.4.3 z MuJoCo 4.2.0. Testy porównują z nimi
+30 środowisk: reset, 25 kroków z nagrodami i drugi reset. Różnice są mniejsze niż 1e-8, a dla jajka w dłoni niż 1e-3,
+bo kontakty wzmacniają błędy zaokrągleń. Losowanie odtwarza generator NumPy. Plik tworzy
+`tools/gymnasium_robotics_reference.py`.
+
+Celowe różnice:
+
+- `info[:is_success]` i `info[:success]` to `true` albo `false`, bo w Ruby liczba 0.0 jest prawdą.
+- Krok po końcu epizodu zgłasza `ResetNeededError`.
+- W dłoni działają `relative_control` oraz stały cel obrotu, które w oryginale są uszkodzone.
+- Zapisany stan Adroit przyjmują `env_state=` i `reset(options: { initial_state: ... })`.
+- Lista zadań kuchni zachowuje podaną kolejność.
+- Są tylko najnowsze wersje środowisk, bez starszych opartych na `mujoco_py`.
+- `action_space.sample` nie odtwarza liczb NumPy dla przestrzeni bez granic i dla `Dict`.
+
+Średni czas kroku w ms (jeden wątek):
+
+| Środowisko | Ruby | Python |
+| --- | --- | --- |
+| `PointMaze_UMaze-v3` | 0,20 | 0,05 |
+| `FetchReach-v4` | 0,93 | 0,66 |
+| `HandManipulateBlock-v1` | 1,27 | 1,34 |
+| `AntMaze_UMaze-v5` | 0,80 | 0,51 |
+
+## Rozwój
+
+```sh
+bundle install
+bundle exec rake          # testy i RuboCop
+bundle exec rake examples # wszystkie przykłady, około 6 minut
+```
+
+Testy ROS 2 używają emulatora. Z zainstalowanym ROS 2 uruchom je przez `ROS2=1 bundle install`, a potem
+`RBROS2_BACKEND=ros2 bundle exec rake test`.
+
+## Licencja
+
+Kod: GPL-3.0-only ([LICENSES/GPL-3.0-only.txt](LICENSES/GPL-3.0-only.txt)). Projekt jest pochodną Gymnasium-Robotics
+i Gymnasium na licencji MIT ([Gymnasium-Robotics](LICENSES/Gymnasium-Robotics-MIT.txt),
+[Gymnasium](LICENSES/Gymnasium-MIT.txt)). Modele robotów w katalogu `assets` mają własne licencje, opisane w plikach
+`LICENSE.md` obok nich, m.in. [assets/LICENSE.md](assets/LICENSE.md).

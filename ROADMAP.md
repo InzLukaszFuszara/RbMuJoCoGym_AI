@@ -1,0 +1,99 @@
+# Plan rozwoju
+
+Celem jest wersja 1.0.0 z odpowiednikami wszystkich środowisk
+[Gymnasium-Robotics](https://github.com/Farama-Foundation/Gymnasium-Robotics) opartych na aktualnym MuJoCo. Punktem
+odniesienia jest Gymnasium-Robotics 1.4.3.
+
+Każda wersja jest gotowa, gdy:
+
+1. nowe środowiska dają te same przebiegi co oryginał w `test/fixtures/gymnasium_robotics.json`,
+2. `bundle exec rake` przechodzi, a RuboCop nie zgłasza uwag,
+3. co najmniej jeden przykład pokazuje, że w nowej części da się uczyć albo jej używać,
+4. README i CHANGELOG opisują zmiany.
+
+| Wersja | Temat | Stan |
+| --- | --- | --- |
+| [0.1.0](#010--rdzeń-i-fetch) | Rdzeń i Fetch | gotowa |
+| [0.2.0](#020--shadow-hand) | Shadow Hand | gotowa |
+| [0.3.0](#030--labirynty) | Labirynty | gotowa |
+| [0.4.0](#040--adroit-hand) | Adroit Hand | gotowa |
+| [0.5.0](#050--franka-kitchen-i-połączenia) | Franka Kitchen i połączenia | gotowa |
+| [0.6.0](#060--wielu-agentów) | Wielu agentów (MaMuJoCo) | planowana |
+| [0.7.0](#070--obraz) | Obraz | planowana |
+| [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | planowana |
+| [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | planowana |
+| [1.0.0](#100--stabilne-api) | Stabilne API | planowana |
+
+Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
+
+## 0.1.0 – rdzeń i Fetch
+
+- [x] `Simulation`: model i dane MuJoCo z gema rb_mujoco, zwalniane przez `close`
+- [x] Przestrzenie `Box` i `Dict`, interfejs `GoalEnv`, rejestr i `make`, limit kroków
+- [x] Generator liczb zgodny z NumPy (PCG64, rozkład jednostajny, normalny i całkowity)
+- [x] Obroty: macierze, kwaterniony i kąty Eulera
+- [x] `FetchReach`, `FetchPush`, `FetchSlide`, `FetchPickAndPlace`, nagroda rzadka i gęsta
+- [x] Narzędzie zapisujące wyniki oryginału do testów
+
+## 0.2.0 – Shadow Hand
+
+- [x] `HandReach`
+- [x] `HandManipulateBlock`, `HandManipulateEgg`, `HandManipulatePen` z odmianami celu
+- [x] Czujniki dotyku: `BooleanTouchSensors` i `ContinuousTouchSensors`
+
+## 0.3.0 – labirynty
+
+- [x] `Maze`: mapa zamieniana na model MuJoCo, własne mapy, wybór startu i celu
+- [x] `PointMaze` i `AntMaze` na wszystkich mapach oryginału
+
+## 0.4.0 – Adroit Hand
+
+- [x] `AdroitHandDoor`, `AdroitHandHammer`, `AdroitHandPen`, `AdroitHandRelocate`
+- [x] Zapis i odtwarzanie pełnego stanu
+
+## 0.5.0 – Franka Kitchen i połączenia
+
+- [x] `FrankaKitchen` z siedmioma zadaniami i szumem robota
+- [x] `TorchRL.wrap` i `TorchRL::Hindsight` dla RbTorchRL_AI
+- [x] Przykłady: SAC z HER, PPO, GRPO z RbTransformersRL_AI
+- [x] Opcjonalny węzeł ROS 2 dla rbros2, sprawdzony na emulatorze
+
+## 0.6.0 – wielu agentów
+
+- [ ] Środowiska bazowe z Gymnasium: `Ant`, `HalfCheetah`, `Hopper`, `Humanoid`, `HumanoidStandup`, `Reacher`,
+      `Swimmer`, `Pusher`, `Walker2d`
+- [ ] Podział stawów między agentów (`obsk`) i obserwacja sąsiadów
+- [ ] `ManySegmentSwimmer`, `ManySegmentAnt`, `CoupledHalfCheetah`
+- [ ] Interfejs równoległy na wzór PettingZoo i grupy agentów w `TorchRL.wrap`
+- [ ] Przykład: MAPPO z RbTorchRL_AI
+
+## 0.7.0 – obraz
+
+- [ ] `render` w trybach `rgb_array` i `depth_array` przez renderer z rb_mujoco
+- [ ] Znaczniki celu w Fetch, Shadow Hand i labiryntach
+- [ ] Tryb `human` w oknie jako część opcjonalna
+- [ ] Przykład: uczenie z obrazu
+
+## 0.8.0 – szybkość i dane
+
+- [ ] `VectorEnv`: wiele kopii środowiska w jednym wywołaniu, także na kilku wątkach MuJoCo
+- [ ] Krótszy czas kroku w małych środowiskach, zwłaszcza `PointMaze`
+- [ ] Zapis przebiegów oraz odtwarzanie zbiorów Minari dla Adroit, labiryntów i kuchni
+- [ ] Przykład: uczenie offline na zbiorze Adroit
+
+## 0.9.0 – ROS 2 i platformy
+
+- [ ] Testy z prawdziwym ROS 2 Jazzy i gemem rbros2
+- [ ] Czas symulacji w temacie `/clock` i obraz z kamery w `sensor_msgs/msg/Image`
+- [ ] Sterowanie w czasie rzeczywistym zegarem węzła
+- [ ] CI na Linuksie x86_64 i ARM64, sprawdzenie Windows i macOS
+
+## 1.0.0 – stabilne API
+
+- [ ] Przegląd nazw i opcji, zasady zgodności kolejnych wersji
+- [ ] Dokumentacja wszystkich klas i tutorial tworzenia własnego środowiska
+- [ ] Wydanie na rubygems.org
+
+## Poza zakresem
+
+- Starsze wersje środowisk oparte na `mujoco_py`, których Gymnasium-Robotics też już nie rozwija.
