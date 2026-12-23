@@ -7,11 +7,11 @@ module RbMuJoCoGymAI
       # Szum prędkości po resecie. Cel i przedmiot zaczynają bez ruchu.
       VELOCITY_NOISE = 0.005
 
-      def step(action)
+      def advance(action)
         action = action_values(action)
         simulate(action)
         parts = rewards(action)
-        [observation, parts.values.sum, false, false, parts]
+        [parts.values.sum, false, false, parts]
       end
 
       # Wielkość z symulacji, z której korzystają obserwacje agentów.

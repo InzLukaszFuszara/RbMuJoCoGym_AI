@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'rbmujocogym_ai/datasets'
 require 'rbmujocogym_ai/torchrl'
 
 class TorchRLTest < GymTest
@@ -29,6 +30,44 @@ class TorchRLTest < GymTest
     skip e.message
   ensure
     env&.close
+  end
+
+  def test_vector_env
+    source = Gym.make_vec('PointMaze_UMaze-v3', 3, max_episode_steps: 4, autoreset: :disabled)
+    env = TorchRL.wrap_vector(source, seed: 0)
+    RbTorchRLAI::Envs.check_env_specs(env)
+    env.seed = 0
+    data = env.rollout(6, break_when_any_done: false)
+
+    assert_equal [3, 6], data.batch_size
+    assert_equal [3, 6, 2], data[:next, :desired_goal].sizes
+    assert_equal [false, false, false, true, false, false], list(data[:next, :truncated][1].flatten)
+    # Po resecie piąty krok zaczyna się od nowej pozycji, a nie od końca poprzedniego epizodu.
+    refute_equal list(data[:next, :observation][1][3]), list(data[:observation][1][4])
+    assert_equal list(data[:next, :observation][1][4]), list(data[:observation][1][5])
+  ensure
+    env&.close
+  end
+
+  def test_transitions
+    env = Gym::Datasets::Recorder.new(Gym.make('FetchReach-v4', max_episode_steps: 3))
+    2.times { |seed| env.reset(seed: seed) && 3.times { env.step([1.0, 0.0, 0.0, 0.0]) } }
+    env.reset
+    data = TorchRL.transitions(env.episodes)
+
+    assert_equal [[6], [6, 4], [6, 10]], [data.batch_size, data[:action].sizes, data[:next, :observation].sizes]
+    assert_equal [false, false, true] * 2, list(data[:next, :done].flatten)
+    assert_equal list(data[:next, :observation][3]), list(data[:observation][4])
+    refute_equal list(data[:next, :observation][2]), list(data[:observation][3])
+  ensure
+    env&.close
+  end
+
+  def test_vector_env_needs_disabled_autoreset
+    source = Gym.make_vec('InvertedPendulum-v5', 2)
+    assert_raises(ArgumentError) { TorchRL.wrap_vector(source) }
+  ensure
+    source&.close
   end
 
   def test_kitchen_goals_have_symbol_keys

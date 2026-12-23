@@ -5,6 +5,7 @@ require 'rbtorchrl_ai'
 
 require_relative 'torchrl/hindsight'
 require_relative 'torchrl/multi_agent'
+require_relative 'torchrl/vector'
 
 module RbMuJoCoGymAI
   # Połączenie z gemem rbtorchrl_ai. Wczytuje je osobne: require 'rbmujocogym_ai/torchrl'.
@@ -37,6 +38,37 @@ module RbMuJoCoGymAI
 
     # Środowisko wielu agentów z grupą :agents, np. dla RbTorchRLAI::Objectives::MAPPOLoss.
     def wrap_multi_agent(env, seed: nil, dtype: :float32) = MultiAgent.new(env, seed: seed, dtype: dtype)
+
+    # Kilka kopii środowiska z batch_size [n]:
+    #   TorchRL.wrap_vector(RbMuJoCoGymAI.make_vec('FetchReach-v4', 8, autoreset: :disabled), seed: 0)
+    def wrap_vector(env, seed: nil, dtype: :float32) = Vector.new(env, seed: seed, dtype: dtype)
+
+    # Kroki epizodów jako TensorDict z wpisem :next, gotowe do bufora i strat uczenia offline.
+    #
+    # episodes: Datasets::Dataset, jego część (np. dataset.first(10)) albo epizody z Datasets::Recorder. Obserwacje
+    # końcowe trafiają do :next, więc kroki sąsiednich epizodów się nie mieszają.
+    def transitions(episodes, dtype: :float32)
+      RbTorchRLAI::TensorDict.cat(episodes.map { |episode| episode_transitions(episode, dtype) }, 0)
+    end
+
+    def episode_transitions(episode, dtype)
+      steps = episode.total_steps
+      observations = symbolize(episode.observations)
+      observations = { observation: observations } unless observations.is_a?(Hash)
+      current, following = [0, 1].map { |start| slice(observations, start, steps, dtype) }
+      terminated, truncated = [episode.terminations, episode.truncations].map { |flags| flags.unsqueeze(-1) }
+      following.update(reward: episode.rewards.to(dtype).unsqueeze(-1), done: terminated | truncated,
+                       terminated: terminated, truncated: truncated)
+      current.update(action: episode.actions.to(dtype), next: following)
+    end
+    private_class_method :episode_transitions
+
+    def slice(value, start, steps, dtype)
+      return value.narrow(0, start, steps).to(dtype) unless value.is_a?(Hash)
+
+      RbTorchRLAI::TensorDict.new(value.transform_values { |item| slice(item, start, steps, dtype) }, [steps])
+    end
+    private_class_method :slice
 
     # Specyfikacja RbTorchRLAI::Data odpowiadająca przestrzeni.
     def spec(space, dtype = :float32)

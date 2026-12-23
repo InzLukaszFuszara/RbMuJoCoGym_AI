@@ -22,6 +22,13 @@ class GymTest < Minitest::Test
 
   def floats(value) = Gym::Tensors.floats(value)
 
+  # Tablica Ruby o kształcie tensora.
+  def list(tensor)
+    values = floats(tensor)
+    values = values.map(&:positive?) if tensor.dtype == :bool
+    tensor.sizes.drop(1).reverse.inject(values) { |items, size| items.each_slice(size).to_a }
+  end
+
   def assert_close(expected, actual, message = nil, tolerance: 1e-9)
     expected = floats(expected)
     actual = floats(actual)

@@ -17,14 +17,14 @@ module RbMuJoCoGymAI
         self.observation_size = observation_values.size
       end
 
-      def step(action)
+      def advance(action)
         action = action_values(action)
         before = position
         simulate(action)
         velocity = Vec.scale(Vec.sub(position, before), 1.0 / dt)
         parts = rewards(action, velocity.first)
         info = reset_info.merge(%i[x_velocity y_velocity].zip(velocity).to_h.compact, parts)
-        [observation, parts.values.sum, terminated?, false, info]
+        [parts.values.sum, terminated?, false, info]
       end
 
       # Składniki obserwacji: { nazwa pola mjData => zakres albo tablica indeksów }.

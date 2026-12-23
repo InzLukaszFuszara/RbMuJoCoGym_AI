@@ -17,7 +17,34 @@ module RbMuJoCoGymAI
 
     # Jednowymiarowy tensor z tablicy liczb.
     def vector(values, dtype = :float64)
+      return values if Thread.current[:rbmujocogym_ai_plain]
+
       T.from_bytes(values.pack('d*'), [values.size], :float64, dtype: dtype)
+    end
+
+    # Macierz z tablic liczb tej samej długości.
+    def matrix(rows) = T.from_bytes(rows.flatten.pack('d*'), [rows.size, rows.first.size], :float64)
+
+    # Wsad z tensorów, tablic liczb albo Hash z takimi wartościami. Nowy wymiar jest pierwszy.
+    def stack(values)
+      case values.first
+      when Hash then values.first.to_h { |key, _| [key, stack(values.map { |value| value[key] })] }
+      when Array then matrix(values)
+      else T.stack(values, 0)
+      end
+    end
+
+    # Tensor bool z tablicy wartości logicznych.
+    def flags(values) = T.from_bytes(values.map { |value| value ? 1 : 0 }.pack('C*'), [values.size], :bool)
+
+    # W bloku vector zwraca same tablice. VectorEnv składa z nich jeden wsad, zamiast tworzyć tensor dla każdego
+    # środowiska z osobna. Ustawienie dotyczy tylko bieżącego Fiber.
+    def plain
+      previous = Thread.current[:rbmujocogym_ai_plain]
+      Thread.current[:rbmujocogym_ai_plain] = true
+      yield
+    ensure
+      Thread.current[:rbmujocogym_ai_plain] = previous
     end
 
     # Płaska tablica liczb Float z tensora, tablicy lub liczby.

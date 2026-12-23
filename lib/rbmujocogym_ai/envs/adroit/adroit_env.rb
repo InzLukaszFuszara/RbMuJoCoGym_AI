@@ -26,21 +26,24 @@ module RbMuJoCoGymAI
         set_gains
       end
 
-      # options: { initial_state: stan z env_state } odtwarza zapisany stan zamiast losowego.
+      # options: { initial_state: stan z env_state } odtwarza zapisany stan zamiast losowego. Klucz z oryginału,
+      # initial_state_dict, działa tak samo.
       def reset(seed: nil, options: nil)
         result, info = super
-        return [result, info] unless options&.key?(:initial_state)
+        options ||= {}
+        state = options[:initial_state] || options[:initial_state_dict]
+        return [result, info] unless state
 
-        self.env_state = options[:initial_state]
+        self.env_state = state
         [observation, info]
       end
 
-      def step(action)
+      def advance(action)
         action = Vec.clip(action_values(action), -1.0, 1.0)
         simulate(action.zip(@control_ranges).map { |value, (center, width)| center + (value * width) })
         success = success?
         reward = reward_type == 'dense' ? dense_reward : sparse_reward(success)
-        [observation, reward, false, false, { success: success }]
+        [reward, false, false, { success: success }]
       end
 
       # Pełny stan zadania: Hash tablic, który przyjmują env_state= i reset(options: ...).

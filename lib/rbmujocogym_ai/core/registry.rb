@@ -41,11 +41,17 @@ module RbMuJoCoGymAI
     names = spec.entry_point.include?(Rendering::Renderable) ? Rendering::Options::NAMES : []
     rendering = Rendering::Options.new(**kwargs.slice(*names))
     env = spec.entry_point.new(**kwargs.except(*names))
-    env.spec = spec
+    limit = max_episode_steps.nil? ? spec.max_episode_steps : max_episode_steps
+    env.spec = EnvSpec.new(**spec.to_h, max_episode_steps: limit || nil, kwargs: kwargs.except(*names).freeze).freeze
     env.rendering = rendering if names.any?
     env = Wrappers::HumanRendering.new(env) if rendering.render_mode == 'human'
-    limit = max_episode_steps.nil? ? spec.max_episode_steps : max_episode_steps
     limit ? Wrappers::TimeLimit.new(env, max_episode_steps: limit) : env
+  end
+
+  # Kilka kopii środowiska w jednym: make_vec('FetchReach-v4', 8). Opcje threads i autoreset opisuje VectorEnv,
+  # a pozostałe trafiają do make.
+  def make_vec(id, num_envs, threads: nil, autoreset: :next_step, **options)
+    VectorEnv.new(num_envs, threads: threads, autoreset: autoreset) { make(id, **options) }
   end
 
   # Środowisko wielu agentów: make_multi_agent('Ant', '4x2', agent_obsk: 1). Opcje opisuje Envs::MultiAgentEnv.

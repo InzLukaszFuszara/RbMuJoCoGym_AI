@@ -43,7 +43,7 @@ module RbMuJoCoGymAI
       end
 
       def step(action)
-        _values, _reward, _terminated, _truncated, info = agent.step(action)
+        _reward, _terminated, _truncated, info = agent.advance(action)
         info = info.merge(success: reached?)
         result = [observation, compute_reward(position, goal, info), compute_terminated(position, goal, info),
                   compute_truncated(position, goal, info), info]

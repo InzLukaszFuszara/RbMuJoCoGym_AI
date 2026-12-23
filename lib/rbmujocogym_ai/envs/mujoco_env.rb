@@ -53,6 +53,14 @@ module RbMuJoCoGymAI
         [observation, reset_info]
       end
 
+      def step(action)
+        results = advance(action)
+        [observation, *results]
+      end
+
+      # Krok bez obserwacji. Zwraca [nagroda, terminated, truncated, info].
+      def advance(_action) = raise(NotImplementedError, "#{self.class}#advance")
+
       def set_state(positions, velocities) = simulation.set_state(positions, velocities)
 
       # Bieżąca obserwacja jako tensor.
@@ -74,8 +82,7 @@ module RbMuJoCoGymAI
       def simulate(control)
         simulation.ctrl.replace(control)
         simulation.step(frame_skip)
-        # Siły zewnętrzne (cfrc_ext) MuJoCo liczy tylko na żądanie.
-        MuJoCo.mj_rne_post_constraint(model, data)
+        simulation.rne_post_constraint
       end
     end
   end
