@@ -8,7 +8,7 @@ on:
         description: Platforma
         type: choice
         default: all
-        options: [all, linux-x64, linux-arm64, ros2, minari, windows, diag]
+        options: [all, linux-x64, linux-arm64, ros2, minari, windows]
       ruby:
         description: Ruby na Linuksie bez ROS 2
         type: choice
@@ -173,8 +173,11 @@ jobs:
       # MuJoCo dla Windows zaokrągla kontakty inaczej niż dla Linuksa, więc wzorce tworzy tu oryginał w Pythonie.
       - name: Wzorce z oryginału
         shell: bash
+        env:
+          # Wydanie 1.4.3 z PyPI źle liczy wsad nagród długopisu, co repozytorium już poprawiło (README, celowe różnice).
+          ROBOTICS: gymnasium-robotics @ git+https://github.com/Farama-Foundation/Gymnasium-Robotics@819757181d0a8e0ca50155a5cba71742047d1b55
         run: |
-          python -m pip install gymnasium==1.4.0 gymnasium-robotics==1.4.3 "mujoco==$MUJOCO_VERSION"
+          python -m pip install gymnasium==1.4.0 "$ROBOTICS" "mujoco==$MUJOCO_VERSION"
           python -B -W ignore tools/gymnasium_robotics_reference.py test/fixtures/gymnasium_robotics.json
           git diff --stat
       - name: Testy
@@ -183,18 +186,3 @@ jobs:
           $tests = 'core', 'engine', 'envs', 'multi_agent', 'random', 'reference', 'ros2', 'rotations', 'spaces', 'torchrl', 'vector'
           $files = ($tests | ForEach-Object { "require './test/${_}_test'" }) -join '; '
           ruby -W0 -Ilib -Itest -e $files
-
-  # Tymczasowe: szuka źródła różnicy nagrody w oryginale na Windows.
-  diag:
-    if: inputs.platform == 'diag'
-    runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v4
-      - shell: bash
-        env:
-          PYTHONUTF8: '1'
-        run: |
-          python -m pip install -q gymnasium==1.4.0 gymnasium-robotics==1.4.3 "mujoco==$MUJOCO_VERSION"
-          python tools/diag.py
-          python -B -W ignore tools/gymnasium_robotics_reference.py test/fixtures/gymnasium_robotics.json
-          python tools/diag.py

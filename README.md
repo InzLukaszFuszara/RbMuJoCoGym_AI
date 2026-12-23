@@ -381,6 +381,8 @@ Celowe różnice:
 - `info[:is_success]` i `info[:success]` to `true` albo `false`, bo w Ruby liczba 0.0 jest prawdą.
 - Krok po końcu epizodu zgłasza `ResetNeededError`.
 - W dłoni działają `relative_control` oraz stały cel obrotu, które w oryginale są uszkodzone.
+- Nagrody `HandManipulatePen` liczone dla wielu celów naraz są takie jak w repozytorium oryginału. Wydanie 1.4.3 z PyPI
+  pomija w nich obrót długopisu wokół własnej osi tylko w jednym wierszu.
 - Zapisany stan Adroit przyjmują `env_state=` i `reset(options: { initial_state: ... })`.
 - Lista zadań kuchni zachowuje podaną kolejność.
 - Kamera `InvertedDoublePendulum-v5` ma ustawienia, które oryginał zapisuje, ale ich nie używa.
