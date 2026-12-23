@@ -7,6 +7,7 @@ module RbMuJoCoGymAI
       # Szum prędkości po resecie. Cel i przedmiot zaczynają bez ruchu.
       VELOCITY_NOISE = 0.005
 
+      # Nagroda to suma składników z `info`. Epizod kończy tylko limit kroków.
       def advance(action)
         action = action_values(action)
         simulate(action)
@@ -43,6 +44,7 @@ module RbMuJoCoGymAI
         super(model_path, frame_skip: 2, observation_size: 10)
       end
 
+      # Kąty jako cos i sin, cel, prędkości ramienia i odległość palca od celu.
       def observation_values
         first, second, *target = simulation.qpos.to_a
         [Math.cos(first), Math.cos(second), Math.sin(first), Math.sin(second), *target, *simulation.qvel.first(2),
@@ -64,6 +66,7 @@ module RbMuJoCoGymAI
 
     # Ramię o siedmiu stawach przesuwa walec do celu. Odpowiednik Pusher-v5.
     class PusherEnv < ArmEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.0 }.freeze
 
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'pusher_v5.xml'), reward_near_weight: 0.5,
@@ -72,6 +75,7 @@ module RbMuJoCoGymAI
         super(model_path, frame_skip: 5, observation_size: 23)
       end
 
+      # Położenia i prędkości ramienia oraz położenia palca, przedmiotu i celu.
       def observation_values
         bodies = %w[tips_arm object goal].flat_map { |name| simulation.body_xpos(name) }
         simulation.qpos.first(7) + simulation.qvel.first(7) + bodies

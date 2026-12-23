@@ -5,6 +5,8 @@ module RbMuJoCoGymAI
   EnvSpec = Struct.new(:id, :entry_point, :max_episode_steps, :kwargs, keyword_init: true)
 
   # Rejestr środowisk o identyfikatorach takich jak w Gymnasium-Robotics.
+  #
+  # @private
   module Registry
     @specs = {}
 
@@ -59,8 +61,12 @@ module RbMuJoCoGymAI
     Envs::MultiAgentEnv.new(scenario, agent_conf, **options)
   end
 
-  # Dodaje własne środowisko: register('MyEnv-v0', MyEnv, max_episode_steps: 100, opcja: 1).
+  # Dodaje własne środowisko: register('MyEnv-v0', MyEnv, max_episode_steps: 100, opcja: 1). Taki sam identyfikator
+  # zastępuje wcześniejszy wpis.
   def register(id, entry_point, **options) = Registry.register(id, entry_point, **options)
+
+  # Opis środowiska z rejestru: klasa, limit kroków i opcje.
+  def spec(id) = Registry.spec(id)
 
   # Identyfikatory wszystkich środowisk.
   def env_ids = Registry.ids

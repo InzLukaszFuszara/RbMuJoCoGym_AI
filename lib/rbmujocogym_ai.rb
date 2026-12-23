@@ -14,6 +14,7 @@ require_relative 'rbmujocogym_ai/errors'
 #   observation, info = env.reset(seed: 0)
 #   observation, reward, terminated, truncated, info = env.step(env.action_space.sample)
 module RbMuJoCoGymAI
+  # Katalog z modelami i siatkami gemu.
   ASSETS = File.expand_path('../assets', __dir__)
 
   # Ścieżka pliku z katalogu assets gema.
@@ -30,6 +31,7 @@ require_relative 'rbmujocogym_ai/core/env'
 require_relative 'rbmujocogym_ai/core/goal_env'
 require_relative 'rbmujocogym_ai/core/wrappers'
 require_relative 'rbmujocogym_ai/core/registry'
+require_relative 'rbmujocogym_ai/core/env_checker'
 require_relative 'rbmujocogym_ai/core/engine'
 require_relative 'rbmujocogym_ai/core/double_view'
 require_relative 'rbmujocogym_ai/core/simulation'

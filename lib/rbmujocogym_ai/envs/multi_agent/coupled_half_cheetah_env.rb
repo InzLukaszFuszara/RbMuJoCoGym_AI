@@ -4,11 +4,13 @@ module RbMuJoCoGymAI
   module Envs
     # Dwa gepardy połączone sprężystym ścięgnem. Nagrodą jest średnia ich nagród.
     class CoupledHalfCheetahEnv < LocomotionEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.0 }.freeze
 
       # Elementy jakobianu ścięgna dla przesunięć obu tułowi.
       TENDON_JACOBIAN = [0, 1, 9, 10].freeze
       CTRL_COST = 0.1
+      private_constant :CTRL_COST
 
       def initialize(model_path: RbMuJoCoGymAI.asset('mamujoco', 'coupled_half_cheetah.xml'), reset_noise_scale: 0.1)
         super(model_path, frame_skip: 5, reset_noise_scale: reset_noise_scale, velocity_noise: :normal)
@@ -19,6 +21,7 @@ module RbMuJoCoGymAI
         { qpos: [*1..8, *10..17], qvel: (0..), ten_J: TENDON_JACOBIAN, ten_length: (0..), ten_velocity: (0..) }
       end
 
+      # Nagroda to średnia prędkość obu gepardów minus koszt sterowania.
       def step(action)
         action = action_values(action)
         before = position

@@ -6,6 +6,8 @@ module RbMuJoCoGymAI
   # Obraz do tensora i pliku PNG.
   module Rendering
     # Obraz rysowany w pamięci i odczytany do tensorów.
+    #
+    # @private
     class Image
       attr_reader :view
 

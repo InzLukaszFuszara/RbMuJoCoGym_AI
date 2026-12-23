@@ -7,6 +7,8 @@ module RbMuJoCoGymAI
     # * ~/camera/image_raw (sensor_msgs/msg/Image) – kolory rgb8, dla rgb_array i rgbd_tuple,
     # * ~/camera/depth/image_raw (sensor_msgs/msg/Image) – odległość w metrach, 32FC1, dla depth_array i rgbd_tuple,
     # * ~/camera/camera_info (sensor_msgs/msg/CameraInfo) – ogniskowa i środek obrazu, wspólne dla obu.
+    #
+    # @private
     class Camera
       IMAGE = 'sensor_msgs/msg/Image'
       INFO = 'sensor_msgs/msg/CameraInfo'

@@ -8,6 +8,7 @@ module RbMuJoCoGymAI
   # Korzysta z gema rbros2, którego rbmujocogym_ai nie instaluje. Zmienna RBROS2_BACKEND=emulator wybiera gem
   # rbros2_emulator, który nie wymaga instalacji ROS 2.
   module Ros2
+    # Dozwolone wartości `RBMUJOCOGYM_ROS2` i ładowane biblioteki.
     BACKENDS = { 'ros2' => 'rbros2', 'emulator' => 'rbros2_emulator/drop_in' }.freeze
 
     module_function

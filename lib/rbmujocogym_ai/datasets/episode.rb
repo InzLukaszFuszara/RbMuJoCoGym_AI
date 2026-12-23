@@ -11,6 +11,7 @@ module RbMuJoCoGymAI
     # * seed i options: argumenty reset, od którego zaczął się epizod, albo nil.
     Episode = Struct.new(:id, :seed, :options, :observations, :actions, :rewards, :terminations, :truncations, :infos,
                          keyword_init: true) do
+      # Liczba kroków. Obserwacji jest o jedną więcej.
       def total_steps = rewards.sizes.first
       alias_method :size, :total_steps
 
@@ -20,6 +21,7 @@ module RbMuJoCoGymAI
       # Czy epizod skończył się stanem końcowym, a nie limitem czasu.
       def terminated? = total_steps.positive? && terminations[-1].item
 
+      # Krótki opis z liczbą kroków i sumą nagród.
       def inspect = "#<#{self.class} #{id}: #{total_steps} steps, return #{self.return.round(3)}>"
     end
   end

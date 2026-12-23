@@ -15,11 +15,13 @@ module RbMuJoCoGymAI
   module TorchRL
     # Kopiuje środowisko, zmieniając nazwy zadań kuchni ('light switch') na symbole, których wymaga TensorDict.
     class SymbolKeys < Wrappers::Wrapper
+      # Reset z kluczami Symbol.
       def reset(seed: nil, options: nil)
         observation, info = env.reset(seed: seed, options: options)
         [TorchRL.symbolize(observation), info]
       end
 
+      # Krok z kluczami Symbol.
       def step(action)
         observation, *rest = env.step(action)
         [TorchRL.symbolize(observation), *rest]
@@ -81,10 +83,12 @@ module RbMuJoCoGymAI
       RbTorchRLAI::Data::Bounded.new(low: bounds[0], high: bounds[1], shape: space.shape, dtype: dtype)
     end
 
+    # Zamienia klucze obserwacji, także zagnieżdżone, na Symbol.
     def symbolize(value)
       value.is_a?(Hash) ? value.to_h { |key, item| [symbol(key), symbolize(item)] } : value
     end
 
+    # Nazwa jako Symbol, ze znakiem `_` zamiast spacji.
     def symbol(key) = key.to_s.tr(' ', '_').to_sym
   end
 end

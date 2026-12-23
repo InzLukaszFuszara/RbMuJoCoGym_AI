@@ -6,6 +6,8 @@ module RbMuJoCoGymAI
     class HumanoidBaseEnv < LocomotionEnv
       # Pomija świat, a w siłach siłowników także swobodny staw tułowia.
       DETAILS = { cinert: (10..), cvel: (6..), qfrc_actuator: (6..), cfrc_ext: (6..) }.freeze
+
+      # Górna granica kosztu kontaktu.
       COST_LIMIT = 10.0
 
       # details: które z wielkości DETAILS trafiają do obserwacji.
@@ -17,6 +19,7 @@ module RbMuJoCoGymAI
         super(model_path, frame_skip: 5, reset_noise_scale: reset_noise_scale)
       end
 
+      # Położenia i prędkości oraz wielkości wybrane w `details`.
       def layout = { **super, **@details }
 
       private
@@ -40,6 +43,7 @@ module RbMuJoCoGymAI
 
     # Człowiek idzie do przodu i nie może upaść. Odpowiednik Humanoid-v5.
     class HumanoidEnv < HumanoidBaseEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.0, lookat: [0.0, 0.0, 2.0], elevation: -20.0 }.freeze
 
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'humanoid.xml'), forward_reward_weight: 1.25,
@@ -76,6 +80,7 @@ module RbMuJoCoGymAI
 
     # Leżący człowiek ma wstać. Odpowiednik HumanoidStandup-v5.
     class HumanoidStandupEnv < HumanoidBaseEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.0, lookat: [0.0, 0.0, 0.8925], elevation: -20.0 }.freeze
 
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'humanoidstandup.xml'), uph_cost_weight: 1.0,

@@ -5,6 +5,8 @@ require 'tempfile'
 module RbMuJoCoGymAI
   module Envs
     # Modele węża i mrówki o dowolnej liczbie segmentów, tworzone z szablonów w assets/mamujoco.
+    #
+    # @private
     module SegmentModels
       SIDES = [['front_right_leg', 'aux_2', 'hip1', 'ankle1', 1], ['back_leg', 'aux2', 'hip2', 'ankle2', -1]].freeze
 

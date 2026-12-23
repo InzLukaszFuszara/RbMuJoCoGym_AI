@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   # Tablica liczb double w pamięci MuJoCo. Ma te same metody co MuJoCo::ArrayView, ale czyta i zapisuje całe zakresy
   # jednym wywołaniem, więc jest kilka razy szybsza.
+  #
+  # @private
   class DoubleView
     include Enumerable
 

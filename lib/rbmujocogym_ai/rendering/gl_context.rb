@@ -4,6 +4,8 @@ module RbMuJoCoGymAI
   module Rendering
     # Kontekst OpenGL do rysowania w pamięci. Podklasy korzystają z OSMesa (procesor), EGL (karta graficzna bez
     # ekranu) i GLFW (ukryte okno).
+    #
+    # @private
     class GLContext
       BACKENDS = { 'egl' => :EGLContext, 'glfw' => :GLFWContext, 'osmesa' => :OSMesaContext }.freeze
 

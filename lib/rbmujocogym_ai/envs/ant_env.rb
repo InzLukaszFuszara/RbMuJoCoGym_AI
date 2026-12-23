@@ -4,8 +4,10 @@ module RbMuJoCoGymAI
   module Envs
     # Czworonożna mrówka, odpowiednik Ant-v5 z Gymnasium. Używają jej labirynty AntMaze.
     class AntEnv < LocomotionEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.0 }.freeze
       CONTACT_FORCE = 1.0
+      private_constant :CONTACT_FORCE
 
       def initialize(model_path: RbMuJoCoGymAI.asset('ant', 'ant.xml'), forward_reward_weight: 1.0,
                      ctrl_cost_weight: 0.5, contact_cost_weight: 5e-4, healthy_reward: 1.0,
@@ -29,6 +31,7 @@ module RbMuJoCoGymAI
       # Położenie, prędkości i siły kontaktu wszystkich części ciała oprócz świata.
       def layout = @include_contact_forces ? { **super, cfrc_ext: (6..) } : super
 
+      # Siły kontaktu są obcięte do -1..1.
       def category_values(category)
         category == :cfrc_ext ? Vec.clip(super, -CONTACT_FORCE, CONTACT_FORCE) : super
       end

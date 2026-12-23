@@ -9,6 +9,7 @@ module RbMuJoCoGymAI
   # info to tablica z jednym Hash na środowisko. Kroki symulacji wszystkich środowisk liczone
   # są razem na wątkach MuJoCo.
   class VectorEnv
+    # Dozwolone wartości `autoreset`.
     AUTORESETS = %i[next_step same_step disabled].freeze
 
     attr_reader :envs, :autoreset, :single_observation_space, :single_action_space
@@ -38,7 +39,10 @@ module RbMuJoCoGymAI
       raise
     end
 
+    # Liczba środowisk.
     def num_envs = envs.size
+
+    # Liczba wątków symulacji.
     def threads = @simulator ? @simulator.threads : 1
 
     # seed: liczba (kolejne środowiska dostają seed, seed + 1, ...), tablica ziaren albo nil.
@@ -77,11 +81,13 @@ module RbMuJoCoGymAI
     # Jedna losowa akcja dla każdego środowiska: tensor [n, rozmiar akcji].
     def sample_actions = RbTorchAI.stack(envs.map { |env| env.action_space.sample }, 0)
 
+    # Zwalnia wątki i wszystkie środowiska.
     def close
       @simulator&.close
       envs.each(&:close)
     end
 
+    # Krótki opis z liczbą środowisk.
     def inspect = "#<#{self.class} #{num_envs} x #{envs.first.inspect}>"
 
     private

@@ -41,12 +41,14 @@ module RbMuJoCoGymAI
         raise
       end
 
+      # Zaczyna epizod. Zwraca obserwacje i `info` według agentów.
       def reset(seed: nil, options: nil)
         _observation, info = single_agent_env.reset(seed: seed, options: options)
         @agents = possible_agents
         [observations, share(info)]
       end
 
+      # Hash akcji według agentów. Zwraca pięć Hashy według agentów, a nagroda jest wspólna.
       def step(actions)
         result = single_agent_env.step(map_local_actions_to_global_action(actions))
         reward, terminated, truncated, info = result.drop(1)
@@ -65,13 +67,22 @@ module RbMuJoCoGymAI
         possible_agents.zip(@readers).to_h { |agent, reader| [agent, Tensors.vector(reader.read(values))] }
       end
 
+      # Przestrzeń obserwacji agenta.
       def observation_space(agent) = observation_spaces.fetch(agent)
+
+      # Przestrzeń akcji agenta.
       def action_space(agent) = action_spaces.fetch(agent)
+
+      # Symulacja całego robota.
       def simulation = core.simulation
+
+      # Czas jednego kroku w sekundach.
       def dt = core.dt
 
       # Obraz robota; tryby i opcje są takie jak w środowisku jednego agenta.
       def render(...) = single_agent_env.render(...)
+
+      # Zamyka całe środowisko.
       def close = single_agent_env.close
 
       # Składa akcje agentów w akcję całego robota.
@@ -115,6 +126,7 @@ module RbMuJoCoGymAI
         Tensors.vector(state)
       end
 
+      # Krótki opis ze scenariuszem i liczbą agentów.
       def inspect = "#<#{self.class} #{scenario} #{possible_agents.size} agents>"
 
       private

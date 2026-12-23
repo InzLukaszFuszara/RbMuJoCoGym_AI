@@ -21,7 +21,7 @@ Gem::Specification.new do |spec|
     'rubygems_mfa_required' => 'true'
   }
 
-  spec.files = Dir['lib/**/*.rb', 'assets/**/*', 'examples/*.rb', 'LICENSES/*', '*.md', base: __dir__]
+  spec.files = Dir['lib/**/*.rb', 'assets/**/*', 'examples/*.rb', 'LICENSES/*', '*.md', '.yardopts', base: __dir__]
                .select { |path| File.file?(File.join(__dir__, path)) }
   spec.require_paths = ['lib']
 

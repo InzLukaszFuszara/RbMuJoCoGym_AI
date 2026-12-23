@@ -5,6 +5,8 @@ require 'ffi'
 module RbMuJoCoGymAI
   module Datasets
     # Funkcje biblioteki libhdf5 potrzebne do zbiorów Minari. Plik biblioteki można wskazać zmienną HDF5_LIB.
+    #
+    # @private
     module HDF5Library
       extend FFI::Library
 

@@ -22,7 +22,7 @@ Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytoriu
 
 ```sh
 gem build rbmujocogym_ai.gemspec
-gem install rbmujocogym_ai-0.9.0.gem
+gem install rbmujocogym_ai-1.0.0.gem
 ```
 
 | System | Stan |
@@ -70,6 +70,11 @@ Akcja może być tablicą albo tensorem. `RbMuJoCoGymAI.env_ids` podaje wszystki
 
 Fetch, Shadow Hand i labirynty mają domyślnie nagrodę rzadką, a z dopiskiem `Dense` gęstą (`FetchPushDense-v4`).
 Adroit odwrotnie: domyślnie gęstą, a z dopiskiem `Sparse` rzadką (`AdroitHandDoorSparse-v2`).
+
+### Własne środowisko
+
+[TUTORIAL.md](TUTORIAL.md) pokazuje krok po kroku, jak zbudować środowisko z własnego modelu MuJoCo, zarejestrować je
+przez `register` i sprawdzić przez `check_env`.
 
 ### Cele
 
@@ -301,6 +306,7 @@ Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch, a na 
 | --- | --- | --- | --- |
 | `ruby -Ilib examples/her_fetch_reach.rb` | SAC z HER (RbTorchRL_AI) | 72 s | osiągnięte cele: 0% przed uczeniem, 100% po 20 epizodach |
 | `ruby -Ilib examples/ppo_point_maze.rb` | PPO (RbTorchRL_AI) | 180 s | odległość od celu na końcu epizodu: 2,62 m przed uczeniem, 0,09 m po |
+| `ruby -Ilib examples/custom_env.rb` | PPO (RbTorchRL_AI) | 21 s | własne środowisko z samouczka: odległość wózka od celu 1,31 m przed uczeniem, 0,00 m po |
 | `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 157 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 57 po |
 | `ruby -Ilib examples/bc_from_pixels.rb` | naśladowanie nauczyciela, DAgger (RbTorchRL_AI) | 55 s | polityka widzi cel tylko na obrazie z kamery: 0% osiągniętych celów przed uczeniem, 100% po (20 prób) |
 | `ruby -Ilib examples/offline_adroit.rb` | klonowanie zachowania i IQL na gotowym zbiorze (RbTorchRL_AI) | 162 s | dłoń Adroit otwiera drzwi w 91% z 96 prób po IQL i w 58% po klonowaniu; w zbiorze udane jest 65% epizodów |
@@ -395,6 +401,19 @@ Celowe różnice:
 - Agenci `Walker2d` widzą prędkości ograniczone do przedziału od -10 do 10, tak jak w pełnym stanie.
 - `action_space.sample` nie odtwarza liczb NumPy dla przestrzeni bez granic i dla `Dict`.
 
+Nazwy opcji są krótsze niż w Pythonie:
+
+| Python | Ruby |
+| --- | --- |
+| `xml_file` | `model_path` |
+| `exclude_current_positions_from_observation` | `exclude_position` |
+| `include_cfrc_ext_in_observation` w `Ant` | `include_contact_forces` |
+| `include_…_in_observation` w `Humanoid` i `HumanoidStandup` | `details`, lista z `:cinert`, `:cvel`, `:qfrc_actuator`, `:cfrc_ext` |
+
+Pozostałe opcje nagród i stanu początkowego nazywają się tak samo. Nie ma opcji `frame_skip`, `main_body`,
+`contact_force_range`, `contact_cost_range`, `impact_cost_range`, `maze_size_scaling` i `maze_height`: obowiązują
+wartości domyślne oryginału.
+
 Średni czas kroku w ms: jedno środowisko na jednym wątku oraz 16 kopii, krok wszystkich razem (4 procesory).
 
 | Środowisko | Ruby | Python | 16 osobnych środowisk | `make_vec` z 16 kopiami |
@@ -405,12 +424,26 @@ Celowe różnice:
 | `AntMaze_UMaze-v5` | 0,44 | 0,37 | 7,8 | 5,7 |
 | `FrankaKitchen-v1` | 2,8 | nie mierzono | 44,7 | 19,8 |
 
+## Zgodność kolejnych wersji
+
+Od 1.0.0 numery wersji są zgodne z [SemVer](https://semver.org/lang/pl/):
+
+- **1.0.x** poprawia błędy, **1.x.0** dodaje nowe rzeczy, a tylko **2.0.0** może zmienić albo usunąć istniejące.
+- Publiczne API to klasy, metody, stałe i opcje widoczne w dokumentacji (`bundle exec rake docs`), pola `info`, nazwy
+  środowisk, tematy ROS 2 oraz metody do nadpisania opisane w `MujocoEnv` i `RobotEnv`. Reszta jest oznaczona
+  `@private` albo prywatna i może się zmienić w każdej wersji.
+- Rzecz przeznaczona do usunięcia najpierw przez co najmniej jedną wersję 1.x wypisuje ostrzeżenie z nazwą następcy.
+- Zmiana przebiegu środowiska dla tego samego ziarna oznacza nowy numer w jego nazwie, np. `-v5` zamiast `-v4`. Wyjątkiem
+  są poprawki błędów, opisane w [CHANGELOG.md](CHANGELOG.md), i inna wersja MuJoCo.
+- Porzucenie wersji Ruby to zmiana 1.x.0, a nie 1.0.x.
+
 ## Rozwój
 
 ```sh
 bundle install
 bundle exec rake          # testy i RuboCop
 bundle exec rake examples # wszystkie przykłady, około 12 minut
+bundle exec rake docs     # dokumentacja klas w tmp/docs
 ```
 
 Testy obrazu potrzebują OSMesa (`apt install libosmesa6`), a testy okna GLFW i ekranu, np. `xvfb-run -a bundle exec rake`. Testy zbiorów

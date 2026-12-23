@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Dwunożny gepard biegnie w prawo. Odpowiednik HalfCheetah-v5.
     class HalfCheetahEnv < LocomotionEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.0 }.freeze
 
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'half_cheetah.xml'), forward_reward_weight: 1.0,

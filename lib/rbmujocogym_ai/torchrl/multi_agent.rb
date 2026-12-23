@@ -24,17 +24,20 @@ module RbMuJoCoGymAI
         make_specs
       end
 
+      # Ziarno następnego resetu.
       def seed=(value)
         super
         @pending_seed = value
       end
 
+      # Reset w postaci oczekiwanej przez EnvBase z rbtorchrl_ai.
       def reset_env(_dict)
         observations, = source.reset(seed: @pending_seed)
         @pending_seed = nil
         read(observations)
       end
 
+      # Krok w postaci oczekiwanej przez EnvBase z rbtorchrl_ai.
       def step_env(dict)
         observations, *results = source.step(actions(dict))
         reward, terminated, truncated = results.first(3).map { |values| values.values.first }
@@ -42,6 +45,7 @@ module RbMuJoCoGymAI
                                   truncated: [truncated])
       end
 
+      # Zamyka środowisko.
       def close = source.close
 
       private

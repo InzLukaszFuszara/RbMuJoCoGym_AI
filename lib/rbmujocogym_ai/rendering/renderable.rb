@@ -7,6 +7,7 @@ module RbMuJoCoGymAI
       # Domyślna kamera; środowiska podają własną. Pozostałe ustawienia opisuje Options.
       CAMERA = {}.freeze
 
+      # Opcje obrazu (Options).
       def rendering = @rendering ||= Options.new
 
       # Nowe opcje obrazu. Zamyka okno i zasoby utworzone z poprzednimi.
@@ -15,6 +16,7 @@ module RbMuJoCoGymAI
         @rendering = options
       end
 
+      # Tryb obrazu albo nil.
       def render_mode = rendering.render_mode
 
       # Obraz bieżącego stanu w trybie z make albo podanym:
@@ -31,6 +33,7 @@ module RbMuJoCoGymAI
         @renderer.render(mode, frame_time: dt) { |data| prepare_image(data) }
       end
 
+      # Zwalnia obraz razem ze środowiskiem.
       def close
         close_renderer
         super

@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Datasets
     # Zapisuje nowy zbiór, który potrafi wczytać także Minari w Pythonie.
+    #
+    # @private
     class Writer
       # Wersja Minari, z której formatem zgodne są pliki.
       MINARI_VERSION = '0.6.0'

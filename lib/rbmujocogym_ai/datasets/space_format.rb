@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Datasets
     # Przestrzenie i opis środowiska w zapisie JSON używanym przez Minari.
+    #
+    # @private
     module SpaceFormat
       module_function
 

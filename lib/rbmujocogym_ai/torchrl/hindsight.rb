@@ -9,6 +9,7 @@ module RbMuJoCoGymAI
     #   buffer.extend(hindsight.call(wrapped.rollout(50)))
     class Hindsight
       T = RbTorchAI
+      private_constant :T
 
       # env: środowisko GoalEnv, które liczy nagrodę dla nowych celów.
       def initialize(env, goals_per_step: 4, seed: nil)

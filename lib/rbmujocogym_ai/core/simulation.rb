@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'tempfile'
+
 module RbMuJoCoGymAI
   # Model i stan MuJoCo z dostępem do elementów po nazwie. Położenia i prędkości są tablicami Float.
   # Pola qpos, qvel, ctrl i podobne to widoki DoubleView na pamięć C.
@@ -10,16 +12,15 @@ module RbMuJoCoGymAI
                 sensor: [MuJoCo::MJOBJ_SENSOR, :nsensor] }.freeze
     QPOS_SIZES = { MuJoCo::MJJNT_FREE => 7, MuJoCo::MJJNT_BALL => 4 }.freeze
     QVEL_SIZES = { MuJoCo::MJJNT_FREE => 6, MuJoCo::MJJNT_BALL => 3 }.freeze
+    private_constant :OBJECTS, :QPOS_SIZES, :QVEL_SIZES
 
     # Obiekt z metodą call(symulacja, liczba kroków), który zastępuje zwykłe kroki, albo nil.
     attr_accessor :stepper
     attr_reader :model, :data, :qpos, :qvel, :ctrl, :xpos, :xquat, :site_xpos, :site_xmat, :sensordata, :cfrc_ext
 
-    def initialize(path)
-      raise ModelError, "File #{path} does not exist" unless File.exist?(path)
-
-      message = +''
-      @model = MuJoCo.mj_load_xml(path, nil, message, 1000) or raise ModelError, "#{path}: #{message}"
+    # source: ścieżka pliku MJCF albo URDF lub tekst XML, który zaczyna się od znaku <.
+    def initialize(source)
+      @model = source.lstrip.start_with?('<') ? parse(source) : load(source)
       @data = MuJoCo.mj_make_data(model)
       @memory = [model, data]
       ObjectSpace.define_finalizer(self, self.class.release(@memory))
@@ -37,16 +38,18 @@ module RbMuJoCoGymAI
       end
     end
 
+    # Zwalnia pamięć MuJoCo. Kolejne wywołania nic nie robią.
     def close = self.class.release(@memory).call
     def closed? = @memory.empty?
 
-    # Wykonuje kroki symulacji. Z ustawionym stepper robi to on, np. dla wielu symulacji naraz (Envs::VectorEnv).
+    # Wykonuje kroki symulacji. Z ustawionym stepper robi to on, np. dla wielu symulacji naraz (VectorEnv).
     def step(count = 1)
       return stepper.call(self, count) if stepper
 
       count.times { Engine.step(@model_pointer, @data_pointer) }
     end
 
+    # Przelicza położenia, czujniki i siły bez ruchu czasu (`mj_forward`).
     def forward = Engine.forward(@model_pointer, @data_pointer)
 
     # Siły zewnętrzne (cfrc_ext) i przyspieszenia ciał, które MuJoCo liczy tylko na żądanie.
@@ -54,6 +57,8 @@ module RbMuJoCoGymAI
 
     # Stan początkowy modelu, razem ze sterowaniem i pamięcią solvera.
     def reset_data = MuJoCo.mj_reset_data(model, data)
+
+    # Krok czasu modelu w sekundach.
     def timestep = model.opt.timestep
 
     # Ustawia położenia i prędkości, a potem przelicza wielkości zależne.
@@ -82,8 +87,13 @@ module RbMuJoCoGymAI
     # Wiersz macierzy z modelu lub stanu jako tablica.
     def row(view, index) = view.row_values(index)
 
+    # Położenie bryły w układzie świata.
     def body_xpos(name) = row(xpos, id(:body, name))
+
+    # Położenie znacznika (site) w układzie świata.
     def site_position(name) = row(site_xpos, id(:site, name))
+
+    # Macierz obrotu znacznika: trzy wiersze po trzy liczby.
     def site_rotation(name) = row(site_xmat, id(:site, name)).each_slice(3).to_a
 
     # Prędkości punktu: liniowa i kątowa.
@@ -99,11 +109,20 @@ module RbMuJoCoGymAI
 
     # Zakresy indeksów stawu w qpos i qvel.
     def qpos_range(name) = joint_range(name, :jnt_qposadr, QPOS_SIZES)
+
+    # Zakres indeksów prędkości stawu w `qvel`.
     def qvel_range(name) = joint_range(name, :jnt_dofadr, QVEL_SIZES)
 
+    # Położenie stawu: jedna liczba, 7 dla stawu swobodnego albo 4 dla kulowego.
     def joint_qpos(name) = read(qpos, qpos_range(name))
+
+    # Prędkość stawu: jedna liczba, 6 dla stawu swobodnego albo 3 dla kulowego.
     def joint_qvel(name) = read(qvel, qvel_range(name))
+
+    # Ustawia położenie stawu.
     def set_joint_qpos(name, values) = write(qpos, qpos_range(name), values)
+
+    # Ustawia prędkość stawu.
     def set_joint_qvel(name, values) = write(qvel, qvel_range(name), values)
 
     # Dowolne pole mjData jako tablica Float, np. values(:cvel).
@@ -150,6 +169,21 @@ module RbMuJoCoGymAI
     end
 
     private
+
+    def load(path)
+      raise ModelError, "File #{path} does not exist" unless File.exist?(path)
+
+      message = +''
+      MuJoCo.mj_load_xml(path, nil, message, 1000) or raise ModelError, "#{path}: #{message}"
+    end
+
+    def parse(xml)
+      Tempfile.create(['model', '.xml']) do |file|
+        file.write(xml)
+        file.close
+        load(file.path)
+      end
+    end
 
     # Jakobian ścięgien [ntendon * nv]. MuJoCo przechowuje tylko jego niezerowe elementy.
     def tendon_jacobian

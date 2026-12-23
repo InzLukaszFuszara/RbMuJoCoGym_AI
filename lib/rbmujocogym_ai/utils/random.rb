@@ -8,6 +8,7 @@ module RbMuJoCoGymAI
     MASK64 = (1 << 64) - 1
     MASK128 = (1 << 128) - 1
     MULTIPLIER = 0x2360ED051FC65DA44385DF649FCCF645
+    private_constant :MASK32, :MASK64, :MASK128, :MULTIPLIER
 
     attr_reader :seed
 
@@ -30,6 +31,7 @@ module RbMuJoCoGymAI
       low + ((high - low) * next_double)
     end
 
+    # Liczby z rozkładu normalnego: jedna albo Array o rozmiarze `size`.
     def normal(loc = 0.0, scale = 1.0, size: nil)
       return Array.new(size) { normal(loc, scale) } if size
 
@@ -128,6 +130,7 @@ module RbMuJoCoGymAI
       MULT_B = 0x58f38ded
       MIX_X = 0xca01f9dd
       MIX_Y = 0x4973f715
+      private_constant :POOL_SIZE, :INIT_A, :MULT_A, :INIT_B, :MULT_B, :MIX_X, :MIX_Y
 
       def initialize(entropy)
         words = [entropy & MASK32]

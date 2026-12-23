@@ -1,0 +1,9 @@
+--no-private
+--markup markdown
+--readme README.md
+--output-dir tmp/docs
+lib/**/*.rb
+-
+TUTORIAL.md
+CHANGELOG.md
+ROADMAP.md

@@ -10,14 +10,22 @@ module RbMuJoCoGymAI
     T = RbTorchAI
     EPS = Float::EPSILON * 4.0
     RIGHT_ANGLES = [0.0, Math::PI / 2, -Math::PI / 2, Math::PI].freeze
+    private_constant :T, :EPS, :RIGHT_ANGLES
 
     # Działania, które dla liczb i tensorów mają inne nazwy.
     module Elementwise
       module_function
 
+      # Sinus liczby albo tensora.
       def sin(value) = value.is_a?(Float) ? Math.sin(value) : value.sin
+
+      # Cosinus liczby albo tensora.
       def cos(value) = value.is_a?(Float) ? Math.cos(value) : value.cos
+
+      # Pierwiastek liczby albo tensora.
       def sqrt(value) = value.is_a?(Float) ? Math.sqrt(value) : value.sqrt
+
+      # Kąt punktu (second, first), liczby albo tensory.
       def atan2(first, second) = first.is_a?(Float) ? Math.atan2(first, second) : T.atan2(first, second)
 
       # Wybór według warunku. Liczby zastępują tensory o jednej wartości.
@@ -34,6 +42,7 @@ module RbMuJoCoGymAI
 
     module_function
 
+    # Kąty Eulera na macierz obrotu.
     def euler2mat(euler)
       x, y, z = components(euler, 3)
       si, sj, sk, ci, cj, ck = sines_and_cosines(-z, -y, -x)
@@ -42,6 +51,7 @@ module RbMuJoCoGymAI
               (sj * ci * ck) + (si * sk), (sj * si * ck) - (ci * sk), cj * ck])
     end
 
+    # Kąty Eulera na kwaternion.
     def euler2quat(euler)
       x, y, z = components(euler, 3)
       si, sj, sk, ci, cj, ck = sines_and_cosines(z / 2.0, -y / 2.0, x / 2.0)
@@ -49,6 +59,7 @@ module RbMuJoCoGymAI
               -((cj * si * sk) + (sj * ci * ck)), (cj * si * ck) - (sj * ci * sk)])
     end
 
+    # Macierz obrotu na kąty Eulera.
     def mat2euler(mat)
       m = matrix_components(mat)
       e = Elementwise
@@ -72,6 +83,7 @@ module RbMuJoCoGymAI
       T.where(w.unsqueeze(-1) >= 0, quat, -quat)
     end
 
+    # Kwaternion na macierz obrotu.
     def quat2mat(quat)
       w, x, y, z = components(quat, 4)
       length = (w * w) + (x * x) + (y * y) + (z * z)
@@ -84,13 +96,16 @@ module RbMuJoCoGymAI
       matrix(elements.each_with_index.map { |item, i| Elementwise.where(valid, item, (i % 4).zero? ? 1.0 : 0.0) })
     end
 
+    # Kwaternion na kąty Eulera.
     def quat2euler(quat) = mat2euler(quat2mat(quat))
 
+    # Kwaternion obrotu odwrotnego.
     def quat_conjugate(quat)
       w, x, y, z = components(quat, 4)
       vector([w, -x, -y, -z])
     end
 
+    # Złożenie dwóch obrotów.
     def quat_mul(first, second)
       w0, x0, y0, z0 = components(first, 4)
       w1, x1, y1, z1 = components(second, 4)

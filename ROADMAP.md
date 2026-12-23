@@ -22,7 +22,7 @@ Każda wersja jest gotowa, gdy:
 | [0.7.0](#070--obraz) | Obraz | gotowa |
 | [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | gotowa |
 | [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | gotowa |
-| [1.0.0](#100--stabilne-api) | Stabilne API | planowana |
+| [1.0.0](#100--stabilne-api) | Stabilne API | gotowa do wydania |
 
 Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
@@ -92,8 +92,8 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
 ## 1.0.0 – stabilne API
 
-- [ ] Przegląd nazw i opcji, zasady zgodności kolejnych wersji
-- [ ] Dokumentacja wszystkich klas i tutorial tworzenia własnego środowiska
+- [x] Przegląd nazw i opcji, zasady zgodności kolejnych wersji
+- [x] Dokumentacja wszystkich klas i tutorial tworzenia własnego środowiska
 - [ ] Wydanie na rubygems.org
 
 ## Poza zakresem

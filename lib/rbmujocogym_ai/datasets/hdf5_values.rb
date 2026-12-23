@@ -23,6 +23,8 @@ module RbMuJoCoGymAI
     end
 
     # Rodzaje elementów i budowanie wartości.
+    #
+    # @private
     class HDF5Values
       # Nazwa typu w bibliotece, rozmiar elementu i znak dla String#unpack.
       TYPES = { float64: ['DOUBLE', 8, 'd'], float32: ['FLOAT', 4, 'f'], int64: ['INT64', 8, 'q'],

@@ -5,6 +5,8 @@ module RbMuJoCoGymAI
     # Plik HDF5 jako drzewo grup, tablic i atrybutów.
     #
     # Tablice liczb są tensorami, tablice napisów tablicami String, a grupy Hash z kluczami String.
+    #
+    # @private
     class HDF5
       include HDF5Types
 

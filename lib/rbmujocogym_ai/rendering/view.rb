@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Rendering
     # Scena, kamera i zasoby OpenGL jednego widoku symulacji.
+    #
+    # @private
     class View
       attr_reader :camera, :scene, :resources
 

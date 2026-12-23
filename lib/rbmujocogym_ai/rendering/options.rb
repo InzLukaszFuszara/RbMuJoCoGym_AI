@@ -3,10 +3,12 @@
 module RbMuJoCoGymAI
   # Obraz symulacji: klasyczny renderer OpenGL z MuJoCo, taki sam jak w Gymnasium.
   module Rendering
+    # Dozwolone wartości `render_mode`.
     MODES = %w[rgb_array depth_array rgbd_tuple human].freeze
 
     # Opcje obrazu, które przyjmuje RbMuJoCoGymAI.make.
     class Options
+      # Nazwy opcji obrazu przyjmowanych przez `make`.
       NAMES = %i[render_mode width height max_geom camera_id camera_name default_camera_config].freeze
 
       attr_reader(*NAMES)

@@ -6,11 +6,22 @@ module RbMuJoCoGymAI
   module Envs
     # Labirynt zbudowany z mapy: ściany w modelu MuJoCo oraz pola startu i celu we współrzędnych symulacji.
     class Maze
+      # Ściana.
       WALL = '1'
+
+      # Wolne pole.
       EMPTY = '0'
+
+      # Pole startu (reset).
       START = 'r'
+
+      # Pole celu (goal).
       GOAL = 'g'
+
+      # Pole startu i celu (combined).
       BOTH = 'c'
+
+      # Wszystkie dozwolone pola.
       CELLS = [WALL, EMPTY, START, GOAL, BOTH].freeze
 
       attr_reader :map, :scale, :height, :goal_locations, :reset_locations
@@ -28,7 +39,10 @@ module RbMuJoCoGymAI
         find_locations
       end
 
+      # Liczba wierszy.
       def rows = map.size
+
+      # Liczba kolumn.
       def columns = map.first.size
 
       # Środek pola [wiersz, kolumna] jako [x, y].

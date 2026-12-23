@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Envs
     # Losowanie obrotów przedmiotu dla zadań z dłonią. Kwaterniony są tablicami.
+    #
+    # @private
     module Orientation
       Z_AXIS = [0.0, 0.0, 1.0].freeze
 

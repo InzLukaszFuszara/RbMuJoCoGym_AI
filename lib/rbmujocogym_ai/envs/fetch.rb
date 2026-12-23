@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Ramię Fetch z chwytakiem. Akcja to przesunięcie chwytaka (dx, dy, dz) i rozwarcie palców.
     class FetchEnv < RobotEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 2.5, azimuth: 132.0, elevation: -14.0, lookat: [1.3, 0.75, 0.55] }.freeze
       GRIP = 'robot0:grip'
       MOCAP = 'robot0:mocap'
@@ -13,6 +14,7 @@ module RbMuJoCoGymAI
       MAX_DISPLACEMENT = 0.05
       BASE_QPOS = { 'robot0:slide0' => 0.405, 'robot0:slide1' => 0.48, 'robot0:slide2' => 0.0 }.freeze
       OBJECT_QPOS = { 'object0:joint' => [1.25, 0.53, 0.4, 1.0, 0.0, 0.0, 0.0] }.freeze
+      private_constant :GRIP, :MOCAP, :OBJECT, :FINGERS, :GRIPPER_ROTATION, :MAX_DISPLACEMENT, :BASE_QPOS, :OBJECT_QPOS
 
       def initialize(model_path:, initial_qpos:, has_object:, block_gripper:, gripper_extra_height:, target_in_the_air:,
                      target_offset: [0.0, 0.0, 0.0], object_range: 0.15, target_range: 0.15,
@@ -141,6 +143,7 @@ module RbMuJoCoGymAI
     # Robot uderza krążek tak, aby dojechał do celu poza zasięgiem ramienia.
     class FetchSlideEnv < FetchEnv
       INITIAL_QPOS = { 'robot0:slide0' => 0.05, 'object0:joint' => [1.7, 1.1, 0.41, 1.0, 0.0, 0.0, 0.0] }.freeze
+      private_constant :INITIAL_QPOS
 
       def initialize(reward_type: 'sparse')
         super(model_path: RbMuJoCoGymAI.asset('fetch', 'slide.xml'), reward_type: reward_type, has_object: true,

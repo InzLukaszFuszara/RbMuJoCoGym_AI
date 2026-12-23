@@ -17,4 +17,10 @@ task :examples do
   Dir['examples/*.rb'].each { |path| sh({ 'RBROS2_BACKEND' => 'emulator' }, 'ruby', '-Ilib', path) }
 end
 
+desc 'Tworzy dokumentację klas w tmp/docs i sprawdza, czy niczego w niej nie brakuje'
+task :docs do
+  sh 'yard', 'doc', '--no-cache'
+  sh 'yard', 'stats', '--list-undoc', '--no-cache', '--no-private'
+end
+
 task default: %i[test rubocop]

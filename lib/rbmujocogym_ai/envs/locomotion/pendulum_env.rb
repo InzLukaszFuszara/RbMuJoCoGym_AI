@@ -4,8 +4,10 @@ module RbMuJoCoGymAI
   module Envs
     # Wózek utrzymuje pręt w pionie. Odpowiednik InvertedPendulum-v5.
     class InvertedPendulumEnv < LocomotionEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 2.04 }.freeze
       MAX_ANGLE = 0.2
+      private_constant :MAX_ANGLE
 
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'inverted_pendulum.xml'), reset_noise_scale: 0.01)
         super(model_path, frame_skip: 2, reset_noise_scale: reset_noise_scale)
@@ -21,8 +23,10 @@ module RbMuJoCoGymAI
 
     # Wózek utrzymuje w pionie dwa połączone pręty. Odpowiednik InvertedDoublePendulum-v5.
     class InvertedDoublePendulumEnv < LocomotionEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.1225, lookat: [0.0, 0.0, 0.12250000000000005] }.freeze
       LIMIT = 10.0
+      private_constant :LIMIT
 
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'inverted_double_pendulum.xml'), healthy_reward: 10.0,
                      reset_noise_scale: 0.1)
@@ -30,6 +34,7 @@ module RbMuJoCoGymAI
         super(model_path, frame_skip: 5, reset_noise_scale: reset_noise_scale, velocity_noise: :normal)
       end
 
+      # Położenie wózka, sin i cos kątów, prędkości oraz siła więzów wózka.
       def observation_values
         cart, *angles = simulation.qpos.to_a
         [cart, *angles.map { |angle| Math.sin(angle) }, *angles.map { |angle| Math.cos(angle) },
