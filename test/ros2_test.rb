@@ -7,12 +7,15 @@ if RUBY_VERSION >= '3.2'
   ENV['RBROS2_BACKEND'] ||= 'emulator'
   require 'rbmujocogym_ai/ros2'
 
+  # Raz na proces: ponowne RbROS2.init usuwa kontekst, z którego korzystają węzły jeszcze niezwolnione przez GC.
+  Minitest.after_run { RbROS2.shutdown if RbROS2.ok? }
+
   class Ros2Test < GymTest
     ARRAY = RbMuJoCoGymAI::Ros2::EnvNode::ARRAY
     NODE_OPTIONS = %i[auto_reset clock camera_every realtime node_options].freeze
 
     def setup
-      RbROS2.init
+      RbROS2.init unless RbROS2.ok?
       @client = RbROS2::Node.new('client')
       @received = Hash.new { |hash, key| hash[key] = [] }
       @subscriptions = []
@@ -20,10 +23,7 @@ if RUBY_VERSION >= '3.2'
       @executor.add_node(@client)
     end
 
-    def teardown
-      @server&.env&.close
-      RbROS2.shutdown
-    end
+    def teardown = @server&.env&.close
 
     def test_step
       start('FetchReach-v4')
