@@ -5,6 +5,7 @@
 - Sprawdzona zgodność z każdą wersją Ruby od 3.1 do 4.0: testy na Linuksie, Windows i z ROS 2, wszystkie przykłady oraz
   czysta instalacja.
 - `ruby -w` nie zgłasza już ostrzeżeń o zmianie definicji metod przy pierwszym kroku symulacji.
+- Przykład MAPPO uczy się na każdym procesorze. Wcześniej na części z nich nie osiągał celu, niezależnie od wersji Ruby.
 
 ## 1.0.0
 

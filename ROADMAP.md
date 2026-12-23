@@ -99,9 +99,9 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
 ## 1.0.1 – zgodność z Ruby 3.1–4.0
 
-- [ ] Testy na Ruby 3.1, 3.2, 3.3, 3.4 i 4.0: Linux x86_64 i ARM64, Windows, ROS 2 Jazzy
-- [ ] Wszystkie przykłady na każdej z tych wersji
-- [ ] Czysta instalacja gema na każdej z tych wersji
+- [x] Testy na Ruby 3.1, 3.2, 3.3, 3.4 i 4.0: Linux x86_64 i ARM64, Windows, ROS 2 Jazzy
+- [x] Wszystkie przykłady na każdej z tych wersji
+- [x] Czysta instalacja gema na każdej z tych wersji
 - [x] Brak ostrzeżeń Ruby w kodzie gema (`ruby -w`)
 
 ## Poza zakresem

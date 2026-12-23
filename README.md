@@ -302,14 +302,14 @@ p camera.rollout(3)[:pixels].sizes # [3, 3, 64, 64]
 camera.close
 ```
 
-Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch, a na zbiorze Adroit na czterech). Inne ziarno daje inny wynik.
+Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch, a na zbiorze Adroit na czterech). Inne ziarno albo inny procesor daje trochę inny wynik.
 
 | Przykład | Metoda | Czas | Wynik |
 | --- | --- | --- | --- |
 | `ruby -Ilib examples/her_fetch_reach.rb` | SAC z HER (RbTorchRL_AI) | 72 s | osiągnięte cele: 0% przed uczeniem, 100% po 20 epizodach |
 | `ruby -Ilib examples/ppo_point_maze.rb` | PPO (RbTorchRL_AI) | 180 s | odległość od celu na końcu epizodu: 2,62 m przed uczeniem, 0,09 m po |
 | `ruby -Ilib examples/custom_env.rb` | PPO (RbTorchRL_AI) | 21 s | własne środowisko z samouczka: odległość wózka od celu 1,31 m przed uczeniem, 0,00 m po |
-| `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 157 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 57 po |
+| `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 251 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 179 po |
 | `ruby -Ilib examples/bc_from_pixels.rb` | naśladowanie nauczyciela, DAgger (RbTorchRL_AI) | 55 s | polityka widzi cel tylko na obrazie z kamery: 0% osiągniętych celów przed uczeniem, 100% po (20 prób) |
 | `ruby -Ilib examples/offline_adroit.rb` | klonowanie zachowania i IQL na gotowym zbiorze (RbTorchRL_AI) | 162 s | dłoń Adroit otwiera drzwi w 91% z 96 prób po IQL i w 58% po klonowaniu; w zbiorze udane jest 65% epizodów |
 | `ruby -Ilib examples/grpo_fetch_reach.rb` | SFT i GRPO (RbTransformersRL_AI) | 59 s | trzy polecenia modelu językowego przybliżają chwytak średnio o 1,8 cm, przed GRPO oddalały o 2,4 cm; wzorcowe polecenia dają 4,3 cm |
@@ -444,7 +444,7 @@ Od 1.0.0 numery wersji są zgodne z [SemVer](https://semver.org/lang/pl/):
 ```sh
 bundle install
 bundle exec rake          # testy i RuboCop
-bundle exec rake examples # wszystkie przykłady, około 12 minut
+bundle exec rake examples # wszystkie przykłady, około 14 minut
 bundle exec rake docs     # dokumentacja klas w tmp/docs
 ```
 
