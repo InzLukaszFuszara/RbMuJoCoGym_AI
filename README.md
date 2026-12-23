@@ -366,7 +366,8 @@ awarią w rbros2.
 
 Plik `test/fixtures/gymnasium_robotics.json` zawiera wyniki oryginału 1.4.3 z MuJoCo 4.2.0. Testy porównują z nimi
 41 środowisk (reset, 25 kroków z nagrodami i drugi reset) oraz 17 podziałów robotów między agentów. Różnice są mniejsze niż 1e-8, a dla jajka w dłoni niż 1e-3,
-bo kontakty wzmacniają błędy zaokrągleń. Na Windows różnice sięgają 1e-6. Losowanie odtwarza generator NumPy. Plik tworzy
+bo kontakty wzmacniają błędy zaokrągleń. MuJoCo
+dla Windows zaokrągla kontakty inaczej, więc CI porównuje tam gem z oryginałem uruchomionym na Windows. Losowanie odtwarza generator NumPy. Plik tworzy
 `tools/gymnasium_robotics_reference.py`.
 
 Obrazy też są zgodne: przy rysowaniu przez OSMesa 20 z 22 sprawdzonych środowisk różni się od oryginału najwyżej
