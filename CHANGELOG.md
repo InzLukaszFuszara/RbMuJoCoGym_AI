@@ -10,7 +10,7 @@ Niewydana na rubygems.org.
 - `Wrappers::PixelObservation` i `TorchRL.wrap(env, from_pixels: true)`: obraz w obserwacji.
 - `Rendering.save_png`: zapis obrazu do pliku.
 - Przykład `examples/bc_from_pixels.rb`: uczenie z obrazu.
-- [VISUAL.md](VISUAL.md): zasady testów wizualnych okna, [KNOWLEDGE.md](KNOWLEDGE.md): spis dokumentów z zasadami.
+- [VISUAL.md](VISUAL.md): zasady testów wizualnych okna, [KNOWLEDGE.md](KNOWLEDGE.md): cel i zasady projektu.
 
 ## 0.6.0
 
