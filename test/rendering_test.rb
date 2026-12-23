@@ -9,8 +9,6 @@ require_relative 'test_helper'
 # Obrazy rysowane w pamięci przez OSMesa.
 class RenderingTest < GymTest
   Rendering = Gym::Rendering
-  # Mesa rysuje na procesorze i na ARM64 trochę inaczej zaokrągla kolory niż na x86_64, gdzie powstały wzorce.
-  COLOR_TOLERANCE = RbConfig::CONFIG['host_cpu'].match?(/arm|aarch/) ? 1.5 : 1.0
   IMAGES = JSON.parse(File.read(File.join(__dir__, 'fixtures', 'images.json')))
 
   def setup
@@ -36,7 +34,8 @@ class RenderingTest < GymTest
         pairs = floats(blocks(env.render)).zip(floats(expected['blocks']))
         difference = pairs.map { |actual, original| (actual - original).abs }.max
 
-        assert_operator difference, :<=, expected['mode'] == 'rgb_array' ? COLOR_TOLERANCE : 1e-3
+        # Inna wersja Mesa może zaokrąglać kolory inaczej. Na ARM64 różni się bardziej, więc CI tworzy tam własne wzorce.
+        assert_operator difference, :<=, expected['mode'] == 'rgb_array' ? 1.0 : 1e-3
       end
     end
   end

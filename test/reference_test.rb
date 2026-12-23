@@ -4,11 +4,14 @@ require 'test_helper'
 
 # Porównanie z oryginalnym Gymnasium-Robotics: to samo ziarno i te same akcje.
 class ReferenceTest < GymTest
+  # Biblioteka MuJoCo dla Windows liczy kontakty z innymi zaokrągleniami niż dla Linuksa, gdzie powstały wzorce.
+  TOLERANCE = Gem.win_platform? ? 1e-6 : 1e-8
+
   Reference::DATA['environments'].each do |id, expected|
     define_method(:"test_#{id}") do
       env = Gym.make(id).unwrapped
       # Kontakty jajka z dłonią wzmacniają różnice zaokrągleń.
-      @tolerance = id.include?('Egg') ? 1e-3 : 1e-8
+      @tolerance = id.include?('Egg') ? 1e-3 : TOLERANCE
       observation, = env.reset(seed: Reference::DATA['seed'])
       assert_observation expected['reset'], observation, 'reset'
       check_steps(env, expected)

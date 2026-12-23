@@ -40,6 +40,13 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+      # Mesa rysuje na ARM64 trochę inaczej niż na x86_64, więc wzorce obrazów tworzy tu oryginał w Pythonie.
+      - name: Wzorce obrazów na ARM64
+        if: matrix.arch == 'arm64'
+        run: |
+          python3 -m pip install gymnasium==1.4.0 gymnasium-robotics==1.4.3 "mujoco==$MUJOCO_VERSION"
+          MUJOCO_GL=osmesa python3 -B -W ignore tools/gymnasium_robotics_images.py test/fixtures/images.json
+          git diff --stat
       - run: xvfb-run -a bundle exec rake
       - run: gem build rbmujocogym_ai.gemspec
 
