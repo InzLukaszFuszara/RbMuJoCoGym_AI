@@ -1,0 +1,61 @@
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 3.1
+  SuggestExtensions: false
+  Exclude:
+    - 'pkg/**/*'
+    - 'vendor/**/*'
+    - 'tmp/**/*'
+
+# Opcje środowisk są argumentami nazwanymi, jak w Gymnasium-Robotics, więc liczone są tylko argumenty pozycyjne.
+Metrics/ParameterLists:
+  Max: 5
+  CountKeywordArgs: false
+
+# Wzory obrotów mają wiele działań w jednym wyrażeniu.
+Metrics/AbcSize:
+  Max: 35
+  Exclude:
+    - 'lib/rbmujocogym_ai/utils/rotations.rb'
+    - 'test/**/*'
+
+Metrics/MethodLength:
+  Max: 20
+  Exclude:
+    - 'test/**/*'
+
+Metrics/ClassLength:
+  Max: 150
+  Exclude:
+    - 'test/**/*'
+
+Metrics/ModuleLength:
+  Max: 150
+
+# Skrypty przykładów mają długie bloki.
+Metrics/BlockLength:
+  Exclude:
+    - 'examples/**/*'
+    - 'test/**/*'
+
+Metrics/CyclomaticComplexity:
+  Max: 10
+
+Metrics/PerceivedComplexity:
+  Max: 10
+
+# x, y, z to współrzędne, a id to numer elementu modelu.
+Naming/MethodParameterName:
+  AllowedNames: ['id', 'to', 'x', 'y', 'z']
+
+# Nazwy z interfejsu Gymnasium-Robotics, choć metody zwracają true albo false.
+Naming/PredicateMethod:
+  AllowedMethods: ['call', 'compute_terminated', 'compute_truncated', 'reset_simulation']
+
+# Moduł główny jest opisany w lib/rbmujocogym_ai.rb.
+Style/Documentation:
+  Exclude:
+    - 'lib/rbmujocogym_ai/core/registry.rb'
+    - 'lib/rbmujocogym_ai/registration.rb'
+    - 'lib/rbmujocogym_ai/ros2.rb'
+    - 'test/**/*'
