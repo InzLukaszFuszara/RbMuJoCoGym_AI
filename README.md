@@ -18,11 +18,10 @@ Potrzebujesz Ruby 3.1 lub nowszego oraz bibliotek:
 2. LibTorch 2.15.0 i gema rbtorch_ai, według
    [instrukcji rbtorch_ai](https://github.com/InzLukaszFuszara/RbTorch_AI/blob/main/BUILDING_LINUX.md).
 
-Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytorium:
+Potem zainstaluj gem:
 
 ```sh
-gem build rbmujocogym_ai.gemspec
-gem install rbmujocogym_ai-1.0.0.gem
+gem install rbmujocogym_ai
 ```
 
 | System | Stan |

@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-Niewydana na rubygems.org.
+Pierwsza wersja na rubygems.org.
 
 - Stabilne API: README opisuje, co jest publiczne i jak zmieniają się kolejne wersje. Stałe i klasy pomocnicze są
   prywatne.

@@ -183,6 +183,6 @@ jobs:
       - name: Testy
         shell: pwsh
         run: |
-          $tests = 'core', 'engine', 'envs', 'multi_agent', 'random', 'reference', 'ros2', 'rotations', 'spaces', 'torchrl', 'vector'
+          $tests = 'api', 'core', 'engine', 'envs', 'multi_agent', 'random', 'reference', 'ros2', 'rotations', 'spaces', 'torchrl', 'vector'
           $files = ($tests | ForEach-Object { "require './test/${_}_test'" }) -join '; '
           ruby -W0 -Ilib -Itest -e $files
