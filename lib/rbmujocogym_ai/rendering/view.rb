@@ -11,6 +11,7 @@ module RbMuJoCoGymAI
         @simulation = simulation
         @model = simulation.model
         @context = context
+        context.claim
         context.make_current
         @option = MuJoCo::MjvOption.new.tap { |option| MuJoCo.mjv_default_option(option) }
         @scene = MuJoCo::MjvScene.new.tap { |scene| MuJoCo.mjv_default_scene(scene) }

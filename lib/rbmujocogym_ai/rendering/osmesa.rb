@@ -13,6 +13,8 @@ module RbMuJoCoGymAI
       def self.load
         return if @loaded
 
+        # MuJoCo szuka funkcji OSMesa wśród symboli globalnych, gdy w procesie jest też EGL albo GLFW.
+        ffi_lib_flags :now, :global
         GLContext.load_library(self, NAMES)
         attach_function :create, :OSMesaCreateContextExt, %i[int int int int pointer], :pointer
         attach_function :make_current, :OSMesaMakeCurrent, %i[pointer pointer int int int], :bool
@@ -32,6 +34,8 @@ module RbMuJoCoGymAI
         @context = OSMesa.create(OSMesa::RGBA, 24, 8, 8, nil)
         raise RenderingError, 'Cannot create an OSMesa context' if @context.null?
       end
+
+      def software? = true
 
       def make_current
         return if OSMesa.make_current(@context, @pixels, OSMesa::UNSIGNED_BYTE, *@size)

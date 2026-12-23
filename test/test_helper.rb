@@ -6,6 +6,8 @@ require 'minitest/autorun'
 require 'rbmujocogym_ai'
 
 RbTorchAI.set_num_threads(1)
+# Wzorce obrazów powstały z OSMesa, a biblioteki OpenGL nie można zmienić w trakcie działania procesu.
+ENV['MUJOCO_GL'] = 'osmesa'
 
 # Wspólna klasa testów.
 class GymTest < Minitest::Test
