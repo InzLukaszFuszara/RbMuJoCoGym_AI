@@ -1,0 +1,96 @@
+id: multi-agent
+level: intermediate
+title: { pl: Kilku agentów w jednym robocie, en: Several agents in one robot }
+summary:
+  pl: Podziel stawy robota między agentów i zobacz, co widzi każdy z nich.
+  en: Divide the joints of a robot among agents and see what each of them observes.
+steps:
+  - title: { pl: Podział, en: The split }
+    text:
+      pl: |
+        `make_multi_agent` dzieli jednego robota między agentów. `'4x2'` to czterech agentów po dwa stawy, czyli każdy steruje jedną nogą mrówki. Wyniki `reset` i `step` są Hashami, w których kluczem jest nazwa agenta.
+      en: |
+        `make_multi_agent` splits one robot among agents. `'4x2'` means four agents with two joints each, so each one controls one leg of the ant. The results of `reset` and `step` are hashes whose keys are the names of
+        the agents.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make_multi_agent('Ant', '4x2')
+      observations, = env.reset(seed: 0)
+      p env.possible_agents
+      env.action_spaces.each { |agent, space| puts "#{agent}: #{space.shape}" }
+    output: |
+      [:agent_0, :agent_1, :agent_2, :agent_3]
+      agent_0: [2]
+      agent_1: [2]
+      agent_2: [2]
+      agent_3: [2]
+  - title: { pl: Krok drużyny, en: A step of the team }
+    text:
+      pl: |
+        Każdy agent podaje swoją część akcji. Nagroda i koniec epizodu są wspólne, bo wszyscy odpowiadają za ten sam ruch.
+      en: |
+        Every agent gives its part of the action. The reward and the end of the episode are shared, because all agents are responsible for the same motion.
+    code: |
+      actions = env.possible_agents.to_h { |agent| [agent, [0.1, -0.1]] }
+      _observations, rewards, terminated, = env.step(actions)
+      p rewards.values.uniq.size
+      p terminated.values
+      env.close
+    output: |
+      1
+      [false, false, false, false]
+  - title: { pl: Jak daleko widzi agent, en: How far an agent sees }
+    text:
+      pl: |
+        `agent_obsk` to liczba sąsiednich stawów, które agent widzi: 0 to tylko własne, 1 także te, z którymi się styka. Im więcej widzi, tym dłuższa obserwacja. Ogon i przednia noga geparda to dwaj agenci po trzy stawy.
+        Przy tym modelu MuJoCo może wypisać ostrzeżenie o `settotalmass`, które można pominąć.
+      en: |
+        `agent_obsk` is the number of neighboring joints an agent sees: 0 means only its own, 1 also those it touches. The more it sees, the longer the observation. The back and front leg of the cheetah are two agents with
+        three joints each. With this model MuJoCo may print a warning about `settotalmass`, which you can ignore.
+    code: |
+      [0, 1].each do |depth|
+        cheetah = Gym.make_multi_agent('HalfCheetah', '2x3', agent_obsk: depth)
+        sizes = cheetah.observation_spaces.values.map { |space| space.shape.first }
+        puts "agent_obsk #{depth}: #{sizes}"
+        cheetah.close
+      end
+    output: |
+      agent_obsk 0: [11, 11]
+      agent_obsk 1: [12, 12]
+  - title: { pl: Od agentów do robota, en: From agents to the robot }
+    text:
+      pl: |
+        Metody `map_…` składają akcje agentów w akcję całego robota i dzielą ją z powrotem. `state` to pełny stan, który w czasie uczenia może widzieć wspólny krytyk.
+      en: |
+        The `map_…` methods combine the actions of agents into the action of the whole robot and split it again. `state` is the full state, which a shared critic may see during training.
+    code: |
+      env = Gym.make_multi_agent('Walker2d', '2x3')
+      env.reset(seed: 0)
+      parts = { agent_0: [0.1, 0.2, 0.3], agent_1: [0.4, 0.5, 0.6] }
+      whole = env.map_local_actions_to_global_action(parts)
+      p whole
+      back = env.map_global_action_to_local_actions(whole)
+      p Gym::Tensors.floats(back[:agent_1])
+      p env.state.sizes
+      env.close
+    output: |
+      [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+      [0.4, 0.5, 0.6]
+      [17]
+exercise:
+  text:
+    pl: |
+      Zbuduj mrówkę z wielu segmentów: scenariusz `ManySegmentAnt` z podziałem `'3x2'` to trzech agentów po dwa segmenty. Wypisz liczbę agentów i rozmiar akcji jednego z nich.
+    en: |
+      Build an ant made of many segments: the `ManySegmentAnt` scenario with the split `'3x2'` means three agents with two segments each. Print the number of agents and the size of the action of one of them.
+  code: |
+    long = Gym.make_multi_agent('ManySegmentAnt', '3x2')
+    p long.possible_agents.size
+    p long.action_space(:agent_0).shape
+    long.close
+  output: |
+    3
+    [8]

@@ -9,6 +9,10 @@ Dla tego samego ziarna i tych samych akcji środowiska dają te same przebiegi c
 ([szczegóły](#zgodność-z-gymnasium-robotics)). Kolejne wersje
 opisuje [ROADMAP.md](ROADMAP.md).
 
+Naukę zacznij od [35 tutoriali](https://inzlukaszfuszara.github.io/RbMuJoCoGym_AI/) po polsku i po angielsku, od pierwszego
+kroku symulacji po uczenie ze wzmocnieniem i ROS 2. Bez internetu otwórz w przeglądarce plik
+[docs/index.html](docs/index.html).
+
 ## Instalacja
 
 Potrzebujesz Ruby 3.1 lub nowszego oraz bibliotek:
@@ -465,7 +469,7 @@ bundle exec rake docs     # dokumentacja klas w tmp/docs
 
 Testy obrazu potrzebują OSMesa (`apt install libosmesa6`), a testy okna GLFW i ekranu, np. `xvfb-run -a bundle exec rake`. Testy zbiorów
 potrzebują HDF5. Bez nich są pomijane. Okno sprawdza się też na zrzutach ekranu, według [VISUAL.md](VISUAL.md). Spis zasad jest w
-[KNOWLEDGE.md](KNOWLEDGE.md).
+[KNOWLEDGE.md](KNOWLEDGE.md), a tutoriale opisuje [tutorials/README.md](tutorials/README.md).
 
 Testy ROS 2 używają emulatora. Z zainstalowanym ROS 2 uruchom je przez `ROS2=1 bundle install`, a potem
 `RBROS2_BACKEND=ros2 bundle exec rake test`.

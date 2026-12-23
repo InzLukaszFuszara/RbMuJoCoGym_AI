@@ -1,0 +1,98 @@
+id: adroit-state
+level: basic
+title: { pl: Zapisz i przywróć stan, en: Save and restore the state }
+summary:
+  pl: Wróć do dowolnej chwili symulacji dłoni Adroit, która otwiera drzwi.
+  en: Go back to any moment in the simulation of the Adroit hand that opens a door.
+steps:
+  - title: { pl: Dłoń i drzwi, en: A hand and a door }
+    text:
+      pl: |
+        Zadania Adroit to dłoń na ruchomym ramieniu: otwiera drzwi, wbija gwóźdź, obraca długopis albo przenosi piłkę. Drzwi otwierają
+        się dopiero po naciśnięciu klamki, a ich położenie jest losowe. Sterujemy 28 stawami naraz.
+      en: |
+        The Adroit tasks are a hand on a moving arm: it opens a door, hammers a nail, turns a pen or carries a ball. The door opens only
+        after the handle is pressed, and its position is random. We control 28 joints at once.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('AdroitHandDoor-v2')
+      observation, info = env.reset(seed: 0)
+      p env.action_space.shape
+      p observation.sizes
+      p info.empty?
+    output: |
+      [28]
+      [39]
+      true
+  - title: { pl: Zapis stanu, en: Saving the state }
+    text:
+      pl: |
+        `env_state` zwraca wszystko, co opisuje chwilę symulacji: położenia (`qpos`) i prędkości (`qvel`) stawów oraz miejsce drzwi.
+        To zwykły `Hash` tablic, który można zapisać do pliku. Zapamiętujemy też obserwację, żeby ją potem porównać.
+      en: |
+        `env_state` returns everything that describes a moment of the simulation: the positions (`qpos`) and velocities (`qvel`) of the
+        joints and the place of the door. It is an ordinary `Hash` of arrays that can be written to a file. We also keep the observation to compare it later.
+    code: |
+      saved = observation
+      state = env.env_state
+      state.each { |name, values| puts "#{name}: #{values.size}" }
+    output: |
+      qpos: 30
+      qvel: 30
+      door_body_pos: 3
+  - title: { pl: Powrót, en: Going back }
+    text:
+      pl: |
+        Po 30 losowych krokach dłoń jest gdzie indziej. `reset` z opcją `initial_state` ustawia zapisany stan zamiast losowego.
+      en: |
+        After 30 random steps the hand is somewhere else. `reset` with the `initial_state` option restores the saved state instead of
+        a random one.
+    code: |
+      env.action_space.seed(0)
+      30.times { observation, = env.step(env.action_space.sample) }
+      p RbTorchAI.allclose(observation, saved)
+
+      observation, = env.reset(options: { initial_state: state })
+      p RbTorchAI.allclose(observation, saved)
+    output: |
+      false
+      true
+  - title: { pl: Dwie przyszłości, en: Two futures }
+    text:
+      pl: |
+        Z jednego stanu można sprawdzić różne akcje i wybrać lepszą. Porównujemy nagrodę po 10 krokach bez ruchu i z ramieniem
+        przesuwanym w stronę drzwi (pierwsza liczba akcji). Tak działa planowanie, do którego wrócimy na poziomie eksperckim.
+      en: |
+        From one state you can try different actions and choose the better one. We compare the reward after 10 steps without moving and with
+        the arm moved towards the door (the first number of the action). This is how planning works; we return to it at the expert level.
+    code: |
+      futures = [0.0, 1.0].map do |forward|
+        env.reset(options: { initial_state: state })
+        Array.new(10) { env.step([forward] + ([0.0] * 27))[1] }.sum
+      end
+      p futures.uniq.size
+      p futures.last > futures.first
+      env.close
+    output: |
+      2
+      true
+exercise:
+  text:
+    pl: |
+      Otwórz drzwi „ręcznie”: w kopii `state` ustaw przedostatnią liczbę `qpos` (kąt drzwi) na 1.5, wczytaj ten stan i sprawdź `success`
+      po jednym kroku.
+    en: |
+      Open the door "by hand": in a copy of `state` set the second to last number of `qpos` (the angle of the door) to 1.5, load this state
+      and check `success` after one step.
+  code: |
+    env = Gym.make('AdroitHandDoor-v2')
+    positions = state[:qpos].dup
+    positions[-2] = 1.5
+    env.reset(seed: 0, options: { initial_state: state.merge(qpos: positions) })
+    p env.step([0.0] * 28).last[:success]
+    env.close
+  output: |
+    true

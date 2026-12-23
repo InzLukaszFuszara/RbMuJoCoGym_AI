@@ -1,0 +1,172 @@
+id: sac-her
+level: expert
+gems: [ rbtorchrl_ai ]
+title: { pl: SAC z HER, en: SAC with HER }
+summary:
+  pl: Naucz ramię Fetch sięgać do celu, choć nagroda mówi tylko „tak” albo „nie”.
+  en: Teach the Fetch arm to reach a goal although the reward only says "yes" or "no".
+steps:
+  - title: { pl: Środowisko dla RbTorchRL_AI, en: An environment for RbTorchRL_AI }
+    text:
+      pl: |
+        Gem `rbtorchrl_ai` ma gotowe algorytmy uczenia ze wzmocnieniem. `TorchRL.wrap` zamienia nasze środowisko na jego postać, a `rollout` zwraca cały epizod jako `TensorDict`, czyli słownik tensorów. Klucz `:next` zawiera
+        wyniki kroku.
+
+        Małe sieci liczą się szybciej w jednym wątku.
+      en: |
+        The `rbtorchrl_ai` gem has ready-made reinforcement learning algorithms. `TorchRL.wrap` converts our environment to its form, and `rollout` returns a whole episode as a `TensorDict`, a dictionary of tensors. The `:next` key
+        contains the results of a step.
+
+        Small networks are computed faster in one thread.
+    code: |
+      require 'rbmujocogym_ai/torchrl'
+
+      Gym = RbMuJoCoGymAI
+      Torch = RbTorchAI
+      RL = RbTorchRLAI
+      Torch.manual_seed(0)
+      Torch.set_num_threads(1)
+
+      source = Gym.make('FetchReach-v4')
+      env = Gym::TorchRL.wrap(source, seed: 0)
+      episode = env.rollout(50)
+      p episode.batch_size
+      p episode[:action].sizes
+      p episode[:next, :reward].sizes
+    output: |
+      [50]
+      [50, 4]
+      [50, 1]
+  - title: { pl: Uczenie się na porażkach, en: Learning from failures }
+    text:
+      pl: |
+        W losowym epizodzie robot prawie nigdy nie trafia, więc wszystkie nagrody to -1 i nie ma się czego uczyć. HER (Hindsight Experience Replay) udaje, że celem było miejsce, do którego robot i tak dotarł później. Każdy krok dostaje
+        cztery kopie z takimi celami i przeliczoną nagrodą.
+      en: |
+        In a random episode the robot almost never reaches the goal, so all rewards are -1 and there is nothing to learn from. HER (Hindsight Experience Replay) pretends that the goal was a place the robot got to later anyway. Every step
+        gets four copies with such goals and a recomputed reward.
+    code: |
+      hindsight = Gym::TorchRL::Hindsight.new(source, goals_per_step: 4, seed: 0)
+      warmup = Array.new(5) { env.rollout(50) }
+      relabeled = warmup.map { |item| hindsight.call(item) }
+      p relabeled.first.batch_size
+      rewards = Torch.cat(relabeled.map { |item| item[:next, :reward] }, 0)
+      p rewards.eq(0.0).to(:float32).mean.item > 0.2
+    output: |
+      [250]
+      true
+  - title: { pl: Aktor i krytyk, en: Actor and critic }
+    text:
+      pl: |
+        Aktor zamienia stan i cel na rozkład akcji: średnią (`loc`) i odchylenie (`scale`). Krytyk ocenia akcję w danym stanie. Położenia ramienia różnią się o centymetry, dlatego wejścia przesuwamy i skalujemy według danych z losowych epizodów.
+
+        `SACLoss` łączy obie sieci, a SAC sam dobiera, jak bardzo losowe mają być akcje.
+      en: |
+        The actor turns the state and the goal into a distribution of actions: the mean (`loc`) and the deviation (`scale`). The critic judges an action in a given state. Positions of the arm differ by centimeters, so we shift and scale the inputs
+        according to data from random episodes.
+
+        `SACLoss` combines both networks, and SAC itself adjusts how random the actions should be.
+    code: |
+      INPUTS = %i[observation desired_goal].freeze
+      states = Torch.cat(warmup.map { |item| Torch.cat(INPUTS.map { |key| item[key] }, -1) }, 0)
+      MEAN = states.mean([0])
+      DEVIATION = (states - MEAN).square.mean([0]).sqrt.clamp_min(1e-2)
+
+      class ScaledMLP < Torch::Nn::Module
+        extend RL::Modules::Rebuildable
+
+        def initialize(extra, outputs)
+          super('ScaledMLP')
+          network = RL::Modules::MLP.new(in_features: MEAN.numel + extra, out_features: outputs, num_cells: [128, 128],
+                                         activation: :relu)
+          @network = register_module('network', network)
+        end
+
+        def forward(observation, goal, *rest)
+          state = (Torch.cat([observation, goal], -1) - MEAN) / DEVIATION
+          @network.forward(Torch.cat([state, *rest], -1))
+        end
+      end
+
+      parameters = RL::Modules::TensorDictModule.new(
+        RL::Modules::Sequential.new(ScaledMLP.new(0, 8), RL::Modules::NormalParamExtractor.new),
+        in_keys: INPUTS, out_keys: %i[loc scale]
+      )
+      actor = RL::Modules::ProbabilisticActor.new(
+        parameters, in_keys: %i[loc scale], distribution_class: RL::Modules::Distributions::TanhNormal,
+                    distribution_options: { low: -1.0, high: 1.0 }
+      )
+      critic = RL::Modules::ValueOperator.new(ScaledMLP.new(4, 1), in_keys: [*INPUTS, :action])
+      loss = RL::Objectives::SACLoss.new(actor, critic, action_spec: env.action_spec, alpha_init: 0.1)
+      loss.make_value_estimator(:td0, gamma: 0.95)
+      p actor.call(env.reset)[:action].sizes
+    output: |
+      [4]
+  - title: { pl: Pomiar, en: Measurement }
+    text:
+      pl: |
+        Skuteczność mierzymy na 10 epizodach bez losowości w akcjach. Nieuczona sieć prawie nigdy nie trafia.
+      en: |
+        We measure the success rate on 10 episodes without randomness in the actions. The untrained network almost never reaches the goal.
+    code: |
+      success_rate = lambda do
+        Torch::NoGradGuard.new do
+          RL::Modules.with_exploration_type(:deterministic) do
+            results = Array.new(10) do
+              result = env.rollout(50, policy: actor)[:next]
+              source.success?(result[:achieved_goal], result[:desired_goal])[-1].item
+            end
+            results.count(true) / 10.0
+          end
+        end
+      end
+
+      p success_rate.call < 0.5
+    output: |
+      true
+  - title: { pl: Uczenie, en: Training }
+    text:
+      pl: |
+        W każdej rundzie zbieramy jeden epizod, dodajemy go do bufora razem z kopiami HER i wykonujemy 40 kroków optymalizacji. `SoftUpdate` powoli przesuwa kopię krytyka, z której liczy się cel uczenia, dzięki czemu wyniki nie skaczą.
+
+        25 epizodów zajmuje około 10 sekund.
+      en: |
+        In every round we collect one episode, add it to the buffer together with the HER copies and perform 40 optimization steps. `SoftUpdate` slowly moves the copy of the critic used to compute the learning target, which keeps the results from
+        jumping.
+
+        25 episodes take about 10 seconds.
+    code: |
+      buffer = RL::Data::ReplayBuffer.new(storage: RL::Data::LazyTensorStorage.new(10_000), batch_size: 256)
+      relabeled.each { |item| buffer.extend(item) }
+      optimizer = Torch::Optim::Adam.new(loss.parameters, lr: 1e-3)
+      target = RL::Objectives::SoftUpdate.new(loss, tau: 0.02)
+
+      25.times do
+        episode = Torch::NoGradGuard.new { env.rollout(50, policy: actor) }
+        buffer.extend(hindsight.call(episode.exclude(:loc, :scale)))
+        40.times do
+          losses = loss.call(buffer.sample)
+          optimizer.zero_grad
+          loss.total(losses).backward
+          optimizer.step
+          target.step
+        end
+      end
+      trained = success_rate.call
+      p trained >= 0.8
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Sprawdź, jak szybko robot dociera do celu: w jednym epizodzie z nauczoną polityką policz kroki z nagrodą -1. Wypisz, czy jest ich mniej niż 25 z 50.
+    en: |
+      Check how quickly the robot gets to the goal: in one episode with the trained policy count the steps with a reward of -1. Print whether there are fewer than 25 of them out of 50.
+  code: |
+    result = Torch::NoGradGuard.new do
+      RL::Modules.with_exploration_type(:deterministic) { env.rollout(50, policy: actor) }
+    end
+    p result[:next, :reward].eq(-1.0).sum.item < 25
+    env.close
+  output: |
+    true

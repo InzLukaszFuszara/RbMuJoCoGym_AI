@@ -1,12 +1,13 @@
 # Zasady testów wizualnych
 
-Dotyczą każdego interfejsu graficznego w tym repozytorium. Teraz jest nim okno trybu `human`
-i obraz z kamery w ROS 2. Test polega na zrobieniu
+Dotyczą każdego interfejsu graficznego w tym repozytorium. Teraz są nimi okno trybu `human`,
+obraz z kamery w ROS 2 i strona z tutorialami. Test polega na zrobieniu
 sekwencji zrzutów ekranu i opisaniu ich przez AI w kategoriach INFO, WARNING i ERROR.
 
 ## Kiedy testować
 
-Przed każdym pull requestem, który zmienia okno, kamerę, znaczniki, renderer albo wygląd modeli.
+Przed każdym pull requestem, który zmienia okno, kamerę, znaczniki, renderer, wygląd modeli albo wygląd
+i obsługę strony z tutorialami.
 
 ## Obsługa myszą i klawiaturą
 
@@ -56,7 +57,15 @@ xvfb-run -a -s '-screen 0 640x620x24' sh -c \
 Ostatni argument to część testu: `mysz`, `klawiatura` albo `animacja`. Pasek jednej sekwencji ma nazwę kroku, np.
 `05_lewy_w_prawo_przesuniety.png`. Animacje mierz pojedynczo, bo inne programy spowalniają okno.
 
+Strona z tutorialami potrzebuje Node.js i Chromium. Części testu to `mysz`, `klawiatura`, `telefon` i `motyw`:
+
+```sh
+cd tutorials && npm ci && npx playwright install chromium
+node scripts/visual.mjs ../tmp/visual/strona mysz
+```
+
 ## Raporty
 
 Raport każdej wersji jest w `visual/WERSJA/README.md` razem z arkuszami zrzutów. Okno:
-[visual/0.7.0/README.md](visual/0.7.0/README.md), obraz w ROS 2: [visual/0.9.0/README.md](visual/0.9.0/README.md).
+[visual/0.7.0/README.md](visual/0.7.0/README.md), obraz w ROS 2: [visual/0.9.0/README.md](visual/0.9.0/README.md), strona
+z tutorialami: [visual/tutoriale/README.md](visual/tutoriale/README.md).

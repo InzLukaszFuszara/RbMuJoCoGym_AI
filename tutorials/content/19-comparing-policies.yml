@@ -1,0 +1,106 @@
+id: comparing-policies
+level: basic
+title: { pl: Porównaj polityki, en: Compare policies }
+summary:
+  pl: Zmierz uczciwie, która polityka jest lepsza, na tych samych epizodach.
+  en: Measure fairly which policy is better, on the same episodes.
+steps:
+  - title: { pl: Trzy polityki, en: Three policies }
+    text:
+      pl: |
+        Polityka to dowolny obiekt z metodą `call`, który zamienia obserwację na akcję. Zaczynamy od trzech: stoi w miejscu, rusza się losowo
+        i jedzie do celu.
+      en: |
+        A policy is any object with a `call` method that turns an observation into an action. We start with three: one stands still, one moves
+        at random and one goes to the goal.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('FetchReachDense-v4')
+      POLICIES = {
+        'still' => ->(_observation) { [0.0] * 4 },
+        'random' => ->(_observation) { env.action_space.sample },
+        'direct' => lambda do |observation|
+          offset = observation[:desired_goal] - observation[:achieved_goal]
+          [*Gym::Tensors.floats(offset * 10.0), 0.0]
+        end
+      }
+      p POLICIES.size
+    output: |
+      3
+  - title: { pl: Jeden epizod, en: One episode }
+    text:
+      pl: |
+        O epizodzie zapamiętujemy dwie rzeczy: sumę nagród (`return`) i to, czy na końcu cel jest osiągnięty. W `FetchReachDense-v4` nagroda to
+        odległość ze znakiem minus, więc lepsza suma jest bliższa zera.
+      en: |
+        We remember two things about an episode: the sum of rewards (the return) and whether the goal is reached at the end. In
+        `FetchReachDense-v4` the reward is the negative distance, so a better sum is closer to zero.
+    code: |
+      Result = Struct.new(:total, :success)
+
+      def play(env, policy, seed)
+        observation, = env.reset(seed: seed)
+        total = 0.0
+        loop do
+          observation, reward, terminated, truncated, info = env.step(policy.call(observation))
+          total += reward
+          return Result.new(total, info[:is_success]) if terminated || truncated
+        end
+      end
+
+      p play(env, POLICIES['direct'], 0).success
+    output: |
+      true
+  - title: { pl: Te same epizody dla wszystkich, en: The same episodes for everyone }
+    text:
+      pl: |
+        Każda polityka dostaje te same ziarna, więc te same cele. Inaczej jedna mogłaby wygrać tylko dlatego, że trafiła na łatwiejsze.
+      en: |
+        Every policy gets the same seeds and therefore the same goals. Otherwise one could win just because it was given easier ones.
+    code: |
+      env.action_space.seed(0)
+      results = POLICIES.transform_values { |policy| Array.new(20) { |seed| play(env, policy, seed) } }
+      means = results.transform_values { |list| list.sum(&:total) / list.size }
+      puts means.sort_by(&:last).reverse.map(&:first).first
+      p results['direct'].count(&:success)
+      p means['direct'] > -3.0
+    output: |
+      direct
+      20
+      true
+  - title: { pl: Czy różnica jest pewna, en: Is the difference certain }
+    text:
+      pl: |
+        Średnia z 20 epizodów jest przybliżona. Błąd standardowy, czyli odchylenie podzielone przez pierwiastek z liczby epizodów, mówi, o ile może
+        się mylić. Gdy różnica średnich jest większa niż kilka takich błędów, wynik nie jest przypadkiem.
+      en: |
+        An average of 20 episodes is approximate. The standard error, the deviation divided by the square root of the number of episodes, says how
+        wrong it can be. When the difference of averages is larger than several such errors, the result is not a coincidence.
+    code: |
+      def standard_error(values)
+        mean = values.sum / values.size
+        variance = values.sum { |value| (value - mean)**2 } / (values.size - 1)
+        Math.sqrt(variance / values.size)
+      end
+
+      errors = results.transform_values { |list| standard_error(list.map(&:total)) }
+      gap = means['direct'] - means['still']
+      p gap > 3 * (errors['direct'] + errors['still'])
+      env.close
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Policz na danych z `results`, w ilu epizodach z 20 polityka `direct` miała większą sumę nagród niż `still` w tym samym epizodzie.
+    en: |
+      Using the data in `results`, count in how many of the 20 episodes the `direct` policy had a greater sum of rewards than `still` in the same
+      episode.
+  code: |
+    wins = results['direct'].zip(results['still']).count { |direct, still| direct.total > still.total }
+    puts "#{wins} / 20"
+  output: |
+    20 / 20

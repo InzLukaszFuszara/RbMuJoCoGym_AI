@@ -1,0 +1,114 @@
+id: reach-controller
+level: basic
+title: { pl: Pierwszy regulator, en: Your first controller }
+summary:
+  pl: Doprowadź chwytak robota Fetch do celu prostym wzorem, bez uczenia.
+  en: Bring the gripper of the Fetch robot to the goal with a simple formula, without learning.
+steps:
+  - title: { pl: Gdzie jest cel, en: Where the goal is }
+    text:
+      pl: |
+        W środowisku z celem `achieved_goal` to położenie chwytaka, a `desired_goal` to punkt, do którego ma dotrzeć, w metrach.
+        Różnica między nimi mówi, w którą stronę i jak daleko się ruszyć.
+      en: |
+        In an environment with a goal `achieved_goal` is the position of the gripper and `desired_goal` is the point it should
+        reach, in meters. The difference between them says in which direction and how far to move.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('FetchReach-v4')
+      observation, = env.reset(seed: 3)
+      offset = observation[:desired_goal] - observation[:achieved_goal]
+      p offset.sizes
+      puts "#{(100 * offset.norm.item).round} cm"
+    output: |
+      [3]
+      17 cm
+  - title: { pl: Regulator proporcjonalny, en: A proportional controller }
+    text:
+      pl: |
+        Regulator proporcjonalny wykonuje ruch tym większy, im dalej jest cel. Mnożymy przesunięcie przez 10 i dopisujemy
+        czwartą liczbę akcji, czyli rozwarcie palców. `Tensors.floats` zamienia tensor na tablicę liczb Ruby.
+
+        Akcje większe niż 1 środowisko samo ogranicza do 1, więc daleko od celu robot jedzie z pełną prędkością, a blisko zwalnia.
+      en: |
+        A proportional controller makes a move that is larger the farther away the goal is. We multiply the offset by 10 and append
+        the fourth number of the action, the opening of the fingers. `Tensors.floats` turns a tensor into an array of Ruby numbers.
+
+        The environment itself limits actions greater than 1 to 1, so far from the goal the robot moves at full speed and close to
+        it slows down.
+    code: |
+      def reach(observation)
+        offset = observation[:desired_goal] - observation[:achieved_goal]
+        [*Gym::Tensors.floats(offset * 10.0), 0.0]
+      end
+
+      p reach(observation).size
+    output: |
+      4
+  - title: { pl: Droga do celu, en: The way to the goal }
+    text:
+      pl: |
+        Powtarzamy obserwację i ruch. Odległość maleje, a `info[:is_success]` staje się prawdą, gdy chwytak jest bliżej niż
+        5 cm od celu.
+      en: |
+        We repeat observing and moving. The distance decreases, and `info[:is_success]` becomes true when the gripper is closer than
+        5 cm to the goal.
+    code: |
+      info = {}
+      1.upto(12) do |step|
+        observation, _reward, _terminated, _truncated, info = env.step(reach(observation))
+        distance = (observation[:desired_goal] - observation[:achieved_goal]).norm.item
+        puts "#{step}: #{(100 * distance).round(1)} cm" if (step % 3).zero?
+      end
+      p info[:is_success]
+    output: |
+      3: 5.5 cm
+      6: 1.6 cm
+      9: 0.5 cm
+      12: 0.3 cm
+      true
+  - title: { pl: Sprawdzenie na wielu celach, en: Checking many goals }
+    text:
+      pl: |
+        Jeden udany epizod to za mało, żeby ufać regulatorowi. Uruchamiamy 20 epizodów z różnymi celami i liczymy udane.
+      en: |
+        One successful episode is not enough to trust a controller. We run 20 episodes with different goals and count the successful
+        ones.
+    code: |
+      successes = 20.times.count do |seed|
+        observation, = env.reset(seed: seed)
+        info = {}
+        20.times { observation, _, _, _, info = env.step(reach(observation)) }
+        info[:is_success]
+      end
+      puts "#{successes} / 20"
+      env.close
+    output: |
+      20 / 20
+exercise:
+  text:
+    pl: |
+      Regulator ma jedno ustawienie: mnożnik 10. Napisz metodę, która dla podanego mnożnika zwraca odległość od celu w centymetrach
+      po 5 krokach z ziarnem 3, i sprawdź, czy mnożnik 10 jest lepszy niż 1.
+    en: |
+      The controller has one setting: the multiplier 10. Write a method that returns the distance from the goal in centimeters after
+      5 steps with seed 3 for a given multiplier, and check whether 10 is better than 1.
+  code: |
+    def distance_after(gain)
+      env = Gym.make('FetchReach-v4')
+      observation, = env.reset(seed: 3)
+      5.times do
+        offset = observation[:desired_goal] - observation[:achieved_goal]
+        observation, = env.step([*Gym::Tensors.floats(offset * gain), 0.0])
+      end
+      100 * (observation[:desired_goal] - observation[:achieved_goal]).norm.item
+    ensure
+      env&.close
+    end
+
+    p distance_after(10.0) < distance_after(1.0)
+  output: |
+    true

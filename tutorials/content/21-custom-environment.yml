@@ -1,0 +1,140 @@
+id: custom-environment
+level: intermediate
+title: { pl: Własne środowisko, en: Your own environment }
+summary:
+  pl: Opisz robota w XML i zrób z niego środowisko, które działa z resztą gema.
+  en: Describe a robot in XML and turn it into an environment that works with the rest of the gem.
+steps:
+  - title: { pl: Model, en: The model }
+    text:
+      pl: |
+        Model MuJoCo opisuje bryły, stawy i siłowniki. Nasz dron porusza się tylko w pionie: ma jeden staw przesuwny `height` i silnik `rotor`,
+        który ciągnie go w górę. Masa 1 kg waży 9,81 N, więc przy sterowaniu 0,981 silnik o przełożeniu 10 utrzymuje go w powietrzu.
+      en: |
+        A MuJoCo model describes bodies, joints and actuators. Our drone moves only vertically: it has one sliding joint, `height`, and a motor,
+        `rotor`, that pulls it up. A mass of 1 kg weighs 9.81 N, so with a control of 0.981 a motor with gear 10 keeps it in the air.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      DRONE = <<~XML
+        <mujoco model="drone">
+          <option timestep="0.01"/>
+          <worldbody>
+            <light pos="0 0 4"/>
+            <geom type="plane" size="2 2 0.1" rgba="0.8 0.9 0.8 1"/>
+            <body name="drone" pos="0 0 0.1">
+              <joint name="height" type="slide" axis="0 0 1" range="0 3" limited="true" damping="0.2"/>
+              <geom type="box" size="0.3 0.3 0.05" mass="1" rgba="0.2 0.3 0.8 1"/>
+            </body>
+          </worldbody>
+          <actuator>
+            <motor name="rotor" joint="height" gear="10" ctrlrange="0 2" ctrllimited="true"/>
+          </actuator>
+        </mujoco>
+      XML
+      p DRONE.lines.size
+    output: |
+      14
+  - title: { pl: Klasa, en: The class }
+    text:
+      pl: |
+        `Envs::MujocoEnv` wczytuje model i zajmuje się symulacją. Uzupełniasz trzy metody:
+
+        - `advance` wykonuje krok i zwraca nagrodę, dwa znaczniki końca i `info`,
+        - `observation_values` podaje obserwację jako tablicę,
+        - `reset_model` ustawia początek epizodu. Losuj tylko przez `np_random`, bo to on słucha ziarna.
+
+        Dron ma wisieć na wysokości 1 m. Uderzenie w ziemię kończy epizod.
+      en: |
+        `Envs::MujocoEnv` loads the model and takes care of the simulation. You fill in three methods:
+
+        - `advance` performs a step and returns the reward, two end flags and `info`,
+        - `observation_values` gives the observation as an array,
+        - `reset_model` sets up the start of an episode. Draw random numbers only with `np_random`, because it follows the seed.
+
+        The drone should hover at a height of 1 m. Hitting the ground ends the episode.
+    code: |
+      class DroneEnv < Gym::Envs::MujocoEnv
+        TARGET = 1.0
+
+        def initialize
+          super(DRONE, frame_skip: 5, observation_size: 2)
+        end
+
+        def advance(action)
+          simulate(action_values(action))
+          height = simulation.qpos[0]
+          error = (height - TARGET).abs
+          [1.0 - error, height < 0.01, false, { error: error }]
+        end
+
+        def observation_values = [simulation.qpos[0], simulation.qvel[0]]
+
+        private
+
+        def reset_model = set_state([np_random.uniform(0.5, 1.5)], [0.0])
+      end
+  - title: { pl: Rejestracja i kontrola, en: Registration and checking }
+    text:
+      pl: |
+        `register` nadaje nazwę i limit kroków, a `check_env` sprawdza przestrzenie, wyniki metod i powtarzalność dla jednego ziarna. Rób to po
+        każdej zmianie klasy.
+      en: |
+        `register` gives a name and a step limit, and `check_env` checks the spaces, the results of the methods and the repeatability for one seed.
+        Do this after every change of the class.
+    code: |
+      Gym.register('Drone-v0', DroneEnv, max_episode_steps: 100)
+      env = Gym.make('Drone-v0')
+      p Gym.check_env(env)
+      p env.action_space
+    output: |
+      true
+      Box(0.0, 2.0, [1], float32)
+  - title: { pl: Lot, en: The flight }
+    text:
+      pl: |
+        Regulator dodaje do siły równoważącej ciężar poprawkę zależną od wysokości i prędkości. Po 100 krokach, czyli 5 sekundach, dron wisi na
+        miejscu. Bez napędu spada.
+      en: |
+        The controller adds a correction depending on height and speed to the force that balances the weight. After 100 steps, which is 5 seconds,
+        the drone hovers in place. Without power it falls.
+    code: |
+      def fly(env)
+        observation, = env.reset(seed: 0)
+        loop do
+          observation, _, terminated, truncated, info = env.step(yield(*Gym::Tensors.floats(observation)))
+          return [terminated, info[:error].round(2)] if terminated || truncated
+        end
+      end
+
+      p fly(env) { |height, speed| [0.981 + (1.0 * (DroneEnv::TARGET - height)) - (0.5 * speed)] }
+      p fly(env) { [0.0] }.first
+      env.close
+    output: |
+      [false, 0.0]
+      true
+exercise:
+  text:
+    pl: |
+      Błąd w klasie wykrywa `check_env`. Utwórz podklasę `DroneEnv`, w której `observation_values` zwraca trzy liczby zamiast dwóch, zarejestruj ją
+      i wypisz początek komunikatu błędu `Gym::InvalidEnvironmentError` (pierwsze 26 znaków).
+    en: |
+      `check_env` finds mistakes in a class. Create a subclass of `DroneEnv` in which `observation_values` returns three numbers instead of two,
+      register it and print the beginning of the `Gym::InvalidEnvironmentError` message (the first 26 characters).
+  code: |
+    class BrokenDroneEnv < DroneEnv
+      def observation_values = [*super, 0.0]
+    end
+
+    Gym.register('BrokenDrone-v0', BrokenDroneEnv, max_episode_steps: 100)
+    broken = Gym.make('BrokenDrone-v0')
+    begin
+      Gym.check_env(broken)
+    rescue Gym::InvalidEnvironmentError => e
+      puts e.message[0, 26]
+    end
+    broken.close
+  output: |
+    The observation from reset

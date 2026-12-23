@@ -1,0 +1,101 @@
+id: finding-environments
+level: basic
+title: { pl: Przegląd robotów, en: A tour of the robots }
+summary:
+  pl: Znajdź środowisko dla swojego zadania i sprawdź jego opcje.
+  en: Find an environment for your task and check its options.
+steps:
+  - title: { pl: Lista środowisk, en: The list of environments }
+    text:
+      pl: |
+        `env_ids` zwraca nazwy wszystkich środowisk. Początek nazwy to robot albo zadanie, a `-v4` to wersja. Nowa wersja
+        oznacza, że wyników nie można porównywać ze starszą.
+      en: |
+        `env_ids` returns the names of all environments. The beginning of a name is the robot or the task, and `-v4` is the version.
+        A new version means that results cannot be compared with an older one.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      p Gym.env_ids.size
+      puts Gym.env_ids.grep(/\AFetch/)
+    output: |
+      125
+      FetchPickAndPlace-v4
+      FetchPickAndPlaceDense-v4
+      FetchPush-v4
+      FetchPushDense-v4
+      FetchReach-v4
+      FetchReachDense-v4
+      FetchSlide-v4
+      FetchSlideDense-v4
+  - title: { pl: Rodziny, en: Families }
+    text:
+      pl: |
+        Środowiska dzielą się na rodziny: ramię Fetch, dłoń Shadow Hand, dłoń Adroit, kuchnia, labirynty oraz roboty, które mają
+        biegać albo utrzymać równowagę.
+      en: |
+        The environments form families: the Fetch arm, the Shadow Hand, the Adroit hand, the kitchen, mazes, and robots that are
+        supposed to run or keep their balance.
+    code: |
+      { 'Fetch' => /\AFetch/, 'Shadow Hand' => /\AHand/, 'Adroit' => /\AAdroit/, 'Kitchen' => /\AFrankaKitchen/,
+        'Maze' => /Maze/ }.each { |name, pattern| puts "#{name}: #{Gym.env_ids.grep(pattern).size}" }
+    output: |
+      Fetch: 8
+      Shadow Hand: 56
+      Adroit: 8
+      Kitchen: 1
+      Maze: 40
+  - title: { pl: Opis środowiska, en: The description of an environment }
+    text:
+      pl: |
+        `spec` podaje limit kroków i opcje, z którymi środowisko powstaje. Każdą z nich możesz zmienić w `make`. Literówka
+        w nazwie kończy się błędem, który podpowiada istniejące wersje.
+      en: |
+        `spec` gives the step limit and the options with which the environment is created. You can change each of them in `make`.
+        A mistake in the name ends with an error that suggests existing versions.
+    code: |
+      spec = Gym.spec('FetchPushDense-v4')
+      p spec.max_episode_steps
+      p spec.kwargs[:reward_type]
+      begin
+        Gym.make('FetchPush-v1')
+      rescue Gym::UnknownEnvironmentError => e
+        puts e.message
+      end
+    output: |
+      50
+      "dense"
+      Unknown environment FetchPush-v1, available: FetchPush-v4
+  - title: { pl: Porównanie robotów, en: Comparing robots }
+    text:
+      pl: |
+        Im więcej liczb w akcji, tym trudniej sterować robotem. Zestawiamy kilka z nich, od jednego silnika wahadła po dłoń
+        z trzydziestoma.
+      en: |
+        The more numbers in an action, the harder the robot is to control. We compare several of them, from the single motor of
+        a pendulum to a hand with thirty.
+    code: |
+      %w[InvertedPendulum-v5 PointMaze_UMaze-v3 FetchReach-v4 Ant-v5 HandReach-v3 AdroitHandRelocate-v2].each do |id|
+        env = Gym.make(id)
+        puts "#{id}: #{env.action_space.shape.first}"
+        env.close
+      end
+    output: |
+      InvertedPendulum-v5: 1
+      PointMaze_UMaze-v3: 2
+      FetchReach-v4: 4
+      Ant-v5: 8
+      HandReach-v3: 20
+      AdroitHandRelocate-v2: 30
+exercise:
+  text:
+    pl: Wypisz posortowane nazwy środowisk `PointMaze` z mapą `Large` i nagrodą gęstą (`Dense`).
+    en: Print the sorted names of the `PointMaze` environments with the `Large` map and the dense reward (`Dense`).
+  code: |
+    puts Gym.env_ids.grep(/\APointMaze_Large.*Dense/).sort
+  output: |
+    PointMaze_LargeDense-v3
+    PointMaze_Large_Diverse_GDense-v3
+    PointMaze_Large_Diverse_GRDense-v3

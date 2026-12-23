@@ -1,0 +1,157 @@
+id: goal-environment
+level: intermediate
+title: { pl: Środowisko z celem, en: An environment with a goal }
+summary:
+  pl: Zbuduj ramię, które sięga do wylosowanego punktu, z nagrodą rzadką i gęstą.
+  en: Build an arm that reaches a randomly drawn point, with a sparse and a dense reward.
+steps:
+  - title: { pl: Ramię na płaszczyźnie, en: A planar arm }
+    text:
+      pl: |
+        Ramię ma dwa człony po 0,5 m i dwa silniki. Znacznik `tip` (`site`) to jego koniec, a `target` pokazuje cel na obrazie. Znaczniki nie mają masy
+        i z niczym się nie zderzają.
+      en: |
+        The arm has two links of 0.5 m and two motors. The `tip` marker (a `site`) is its end, and `target` shows the goal in the picture. Markers have no
+        mass and do not collide with anything.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      ARM = <<~XML
+        <mujoco model="arm">
+          <option timestep="0.01" gravity="0 0 0"/>
+          <default>
+            <joint type="hinge" axis="0 0 1" damping="1"/>
+            <geom type="capsule" size="0.03" density="500" contype="0" conaffinity="0" rgba="0.7 0.3 0.2 1"/>
+          </default>
+          <worldbody>
+            <light pos="0 0 3"/>
+            <body name="upper">
+              <joint name="shoulder"/>
+              <geom fromto="0 0 0 0.5 0 0"/>
+              <body name="lower" pos="0.5 0 0">
+                <joint name="elbow"/>
+                <geom fromto="0 0 0 0.5 0 0"/>
+                <site name="tip" pos="0.5 0 0" size="0.04" rgba="0 0 1 1"/>
+              </body>
+            </body>
+            <site name="target" size="0.05" rgba="1 0 0 1"/>
+          </worldbody>
+          <actuator>
+            <motor joint="shoulder" gear="3" ctrlrange="-1 1"/>
+            <motor joint="elbow" gear="3" ctrlrange="-1 1"/>
+          </actuator>
+        </mujoco>
+      XML
+      simulation = Gym::Simulation.new(ARM)
+      simulation.forward
+      p simulation.site_position('tip')
+      simulation.close
+    output: |
+      [1.0, 0.0, 0.0]
+  - title: { pl: Klasa z celem, en: A class with a goal }
+    text:
+      pl: |
+        `Envs::RobotEnv` sam liczy nagrodę z odległości do celu i podaje `info[:is_success]`. Mówisz mu tylko, co jest osiągnięte (`achieved_goal`), co
+        jeszcze widzi robot (`observation_values`), jak wykonać akcję i jak wylosować cel.
+
+        `prepare_image` przesuwa czerwony znacznik w miejsce celu, ale tylko na obrazie.
+      en: |
+        `Envs::RobotEnv` computes the reward from the distance to the goal by itself and provides `info[:is_success]`. You only tell it what has been achieved
+        (`achieved_goal`), what else the robot sees (`observation_values`), how to perform an action and how to draw a goal.
+
+        `prepare_image` moves the red marker to the goal, but only in the picture.
+    code: |
+      class ArmReachEnv < Gym::Envs::RobotEnv
+        def initialize(reward_type: 'sparse')
+          super(model_path: ARM, action_size: 2, initial_qpos: { 'shoulder' => 0.0, 'elbow' => 0.5 },
+                reward_type: reward_type, distance_threshold: 0.05, substeps: 5)
+        end
+
+        def achieved_goal = simulation.site_position('tip').first(2)
+        def observation_values = simulation.qpos.to_a + simulation.qvel.to_a
+
+        private
+
+        def apply_action(action) = simulation.ctrl.replace(action)
+
+        def sample_goal
+          angle = np_random.uniform(-Math::PI, Math::PI)
+          radius = np_random.uniform(0.4, 0.9)
+          [radius * Math.cos(angle), radius * Math.sin(angle)]
+        end
+
+        def prepare_image(data)
+          super
+          show_site(data, 'target', [*goal, 0.0])
+        end
+      end
+  - title: { pl: Dwie nagrody, en: Two rewards }
+    text:
+      pl: |
+        Rejestrujemy klasę dwa razy, z różnymi opcjami. `check_env` sprawdza też, czy nagrodę da się policzyć dla wielu celów naraz, bo korzysta z tego HER.
+      en: |
+        We register the class twice with different options. `check_env` also checks that the reward can be computed for many goals at once, because HER
+        relies on it.
+    code: |
+      Gym.register('ArmReach-v0', ArmReachEnv, max_episode_steps: 100)
+      Gym.register('ArmReachDense-v0', ArmReachEnv, max_episode_steps: 100, reward_type: 'dense')
+      %w[ArmReach-v0 ArmReachDense-v0].each do |id|
+        env = Gym.make(id)
+        puts "#{id}: #{Gym.check_env(env)}, reward #{env.compute_reward([0.5, 0.0], [0.7, 0.0]).round(2)}"
+        env.close
+      end
+    output: |
+      ArmReach-v0: true, reward -1.0
+      ArmReachDense-v0: true, reward -0.2
+  - title: { pl: Regulator z geometrii, en: A controller from geometry }
+    text:
+      pl: |
+        Siłę działającą na koniec ramienia zamieniamy na momenty silników: moment stawu to iloczyn wektorowy ramienia siły i samej siły. Koniec „ciągnie” do celu,
+        a prędkości stawów go hamują.
+      en: |
+        We convert a force acting on the end of the arm into motor torques: the torque of a joint is the cross product of the lever arm and the force. The end is
+        "pulled" towards the goal, and the joint velocities brake it.
+    code: |
+      def control(observation)
+        shoulder, _elbow, *speeds = Gym::Tensors.floats(observation[:observation])
+        tip = Gym::Tensors.floats(observation[:achieved_goal])
+        goal = Gym::Tensors.floats(observation[:desired_goal])
+        force = tip.zip(goal).map { |current, wanted| 12.0 * (wanted - current) }
+        joints = [[0.0, 0.0], [0.5 * Math.cos(shoulder), 0.5 * Math.sin(shoulder)]]
+        joints.zip(speeds).map do |joint, speed|
+          lever = [tip[0] - joint[0], tip[1] - joint[1]]
+          (lever[0] * force[1]) - (lever[1] * force[0]) - (0.1 * speed)
+        end
+      end
+
+      env = Gym.make('ArmReach-v0', render_mode: 'rgb_array', width: 320, height: 320,
+                                    default_camera_config: { distance: 2.5, elevation: -90.0, lookat: [0.0, 0.0, 0.0] })
+      reached = 20.times.count do |seed|
+        observation, = env.reset(seed: seed)
+        info = {}
+        100.times { observation, _, _, _, info = env.step(control(observation)) }
+        info[:is_success]
+      end
+      p reached >= 18
+      env.reset(seed: 0)
+      Gym::Rendering.save_png(env.render, 'arm.png')
+      env.close
+    image:
+      file: arm.png
+      alt: { pl: Ramię z dwóch członów i czerwony cel, en: An arm with two links and a red goal }
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      `distance_threshold` ustala, jak blisko trzeba dotrzeć. Policz przez `compute_reward`, jaka jest nagroda rzadka 4 cm i 6 cm od celu.
+    en: |
+      `distance_threshold` sets how close the arm has to get. Use `compute_reward` to check the sparse reward 4 cm and 6 cm from the goal.
+  code: |
+    env = Gym.make('ArmReach-v0')
+    p [0.04, 0.06].map { |distance| env.compute_reward([0.5 + distance, 0.0], [0.5, 0.0]) }
+    env.close
+  output: |
+    [0.0, -1.0]

@@ -1,0 +1,119 @@
+id: path-planning
+level: intermediate
+title: { pl: Znajdź drogę w labiryncie, en: Find the way through a maze }
+summary:
+  pl: Wyznacz najkrótszą trasę przeszukiwaniem wszerz i przejedź nią duży labirynt.
+  en: Compute the shortest route with breadth-first search and follow it through a large maze.
+steps:
+  - title: { pl: Mapa z symulacji, en: The map from the simulation }
+    text:
+      pl: |
+        Obiekt `maze` zna mapę i przelicza metry na pola i odwrotnie. Dzięki temu planujemy na kratkach, a jedziemy w metrach. Litera `S` to start, a `G` cel wylosowany z ziarnem 0.
+      en: |
+        The `maze` object knows the map and converts meters to cells and back. This lets us plan on a grid and drive in meters. The letter `S` is the start and `G` the goal drawn with seed 0.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('PointMaze_Large-v3', continuing_task: false)
+      observation, = env.reset(seed: 0)
+      maze = env.unwrapped.maze
+      start, goal = %i[achieved_goal desired_goal].map { |name| maze.xy_to_cell(Gym::Tensors.floats(observation[name])) }
+      picture = maze.map.map { |row| row.map { |cell| cell == '1' ? '#' : '.' } }
+      picture[start[0]][start[1]] = 'S'
+      picture[goal[0]][goal[1]] = 'G'
+      puts picture.map(&:join)
+    output: |
+      ############
+      #....#.....#
+      #.##.#.#.#.#
+      #......#...#
+      #.####.###.#
+      #..#.#S....#
+      ##.#.#.#.###
+      #.G#...#...#
+      ############
+  - title: { pl: Przeszukiwanie wszerz, en: Breadth-first search }
+    text:
+      pl: |
+        Zaczynamy od startu i odwiedzamy pola coraz dalsze. Dla każdego zapamiętujemy, skąd do niego weszliśmy. Gdy dotrzemy do celu, cofamy się po tych śladach. Pierwsza znaleziona droga jest
+        najkrótsza.
+      en: |
+        We begin at the start and visit cells farther and farther away. For each one we remember where we entered it from. When we reach the goal, we follow these traces back. The first route found is
+        the shortest one.
+    code: |
+      def shortest_path(map, start, goal)
+        previous = { start => nil }
+        queue = [start]
+        until queue.empty? || previous.key?(goal)
+          row, column = cell = queue.shift
+          [[row, column + 1], [row + 1, column], [row, column - 1], [row - 1, column]].each do |neighbour|
+            next if map[neighbour[0]][neighbour[1]] == '1' || previous.key?(neighbour)
+
+            previous[neighbour] = cell
+            queue << neighbour
+          end
+        end
+        path = [goal]
+        path.unshift(previous[path.first]) while previous[path.first]
+        path
+      end
+
+      path = shortest_path(maze.map, start, goal)
+      p path.first == start && path.last == goal
+      path[1...-1].each { |row, column| picture[row][column] = '*' }
+      puts picture.map(&:join)
+    output: |
+      true
+      ############
+      #....#.....#
+      #.##.#.#.#.#
+      #******#...#
+      #*####*###.#
+      #**#.#S....#
+      ##*#.#.#.###
+      #.G#...#...#
+      ############
+  - title: { pl: Jazda po trasie, en: Following the route }
+    text:
+      pl: |
+        Środki kolejnych pól są punktami dla regulatora PD. Gdy kulka jest 30 cm od punktu, przechodzimy do następnego, a na końcu jedziemy do dokładnego położenia celu.
+      en: |
+        The centers of consecutive cells are waypoints for a PD controller. When the ball is 30 cm from a waypoint, we move on to the next one, and at the end we go to the exact position of the goal.
+    code: |
+      def drive(env, observation)
+        maze = env.unwrapped.maze
+        goal = Gym::Tensors.floats(observation[:desired_goal])
+        cells = [Gym::Tensors.floats(observation[:achieved_goal]), goal].map { |point| maze.xy_to_cell(point) }
+        route = shortest_path(maze.map, *cells)[1...-1].map { |cell| maze.cell_to_xy(cell) } << goal
+        loop do
+          x, y, speed_x, speed_y = Gym::Tensors.floats(observation[:observation])
+          route.shift if route.size > 1 && Gym::Tensors.distance([x, y], route.first) < 0.3
+          action = [(4.0 * (route[0][0] - x)) - speed_x, (4.0 * (route[0][1] - y)) - speed_y]
+          observation, _, terminated, truncated, = env.step(action)
+          return terminated if terminated || truncated
+        end
+      end
+
+      p drive(env, observation)
+    output: |
+      true
+  - title: { pl: Różne trasy, en: Different routes }
+    text:
+      pl: Planowanie działa dla każdej pary pól, więc sprawdzamy 10 losowych epizodów.
+      en: Planning works for every pair of cells, so we check 10 random episodes.
+    code: |
+      reached = 10.times.count { |seed| drive(env, env.reset(seed: seed).first) }
+      puts "#{reached} / 10"
+      env.close
+    output: |
+      10 / 10
+exercise:
+  text:
+    pl: Ile pól ma najkrótsza droga z lewego górnego rogu ([1, 1]) do prawego dolnego ([7, 10]) w tym labiryncie, razem z polami na końcach?
+    en: How many cells does the shortest route from the top left corner ([1, 1]) to the bottom right one ([7, 10]) of this maze have, including both ends?
+  code: |
+    p shortest_path(maze.map, [1, 1], [7, 10]).size
+  output: |
+    16

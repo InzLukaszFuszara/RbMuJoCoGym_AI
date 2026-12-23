@@ -1,0 +1,145 @@
+id: planning
+level: expert
+title: { pl: Planowanie w symulacji, en: Planning in simulation }
+summary:
+  pl: Rozhuśtaj i postaw wahadło bez uczenia, sprawdzając w symulacji wiele możliwych przyszłości.
+  en: Swing up a pendulum without learning, by simulating many possible futures.
+steps:
+  - title: { pl: Zbyt słaby silnik, en: A motor that is too weak }
+    text:
+      pl: |
+        Wahadło wisi, a ma stanąć do góry. Silnik jest za słaby, żeby je podnieść od razu: trzeba je najpierw rozhuśtać, czyli czasem ruszyć w „złą” stronę. Prosty regulator tego nie zrobi. Nagroda to wysokość: od -1 na dole do 1 na górze, z małą karą za
+        prędkość.
+      en: |
+        A pendulum is hanging and should end up standing. The motor is too weak to lift it directly: it has to be swung first, which sometimes means moving in the "wrong" direction. A simple controller will not do that. The reward is the height: from -1 at the
+        bottom to 1 at the top, with a small penalty for speed.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      PENDULUM = <<~XML
+        <mujoco model="pendulum">
+          <option timestep="0.01"/>
+          <worldbody>
+            <body pos="0 0 1">
+              <joint name="hinge" axis="0 1 0" damping="0.05"/>
+              <geom type="capsule" fromto="0 0 0 0 0 -0.6" size="0.03" mass="0.2"/>
+              <geom type="sphere" pos="0 0 -0.6" size="0.08" mass="0.8"/>
+            </body>
+          </worldbody>
+          <actuator><motor joint="hinge" gear="2" ctrlrange="-1 1" ctrllimited="true"/></actuator>
+        </mujoco>
+      XML
+
+      class SwingUpEnv < Gym::Envs::MujocoEnv
+        def initialize = super(PENDULUM, frame_skip: 5, observation_size: 3)
+
+        def advance(action)
+          simulate(action_values(action))
+          height = -Math.cos(simulation.qpos[0])
+          [height - (0.01 * (simulation.qvel[0]**2)), false, false, { height: height }]
+        end
+
+        def observation_values
+          angle = simulation.qpos[0]
+          [Math.sin(angle), Math.cos(angle), simulation.qvel[0]]
+        end
+      end
+
+      Gym.register('SwingUp-v0', SwingUpEnv, max_episode_steps: 120)
+      env = Gym.make('SwingUp-v0')
+      env.reset(seed: 0)
+      p Array.new(120) { env.step([1.0]).last[:height] }.max < 0.0
+    output: |
+      true
+  - title: { pl: Kopie do myślenia, en: Copies for thinking }
+    text:
+      pl: |
+        Mamy dokładny model świata: samą symulację. Tworzymy 32 kopie i ustawiamy je w stanie prawdziwego wahadła. Każda wypróbuje inny ciąg 25 akcji, czyli 1,25 sekundy przyszłości, a prawdziwe wahadło w tym czasie się nie rusza.
+      en: |
+        We have an exact model of the world: the simulation itself. We create 32 copies and put them in the state of the real pendulum. Each one tries a different sequence of 25 actions, which is 1.25 seconds of the future, while the real pendulum does not move.
+    code: |
+      COPIES = 32
+      HORIZON = 25
+      imagination = Gym.make_vec('SwingUp-v0', COPIES, max_episode_steps: false)
+      at_exit { imagination.close }
+      imagination.reset(seed: 0)
+
+      def evaluate(imagination, state, plans)
+        imagination.envs.each { |copy| copy.unwrapped.set_state(*state) }
+        total = RbTorchAI.zeros([COPIES], dtype: :float64)
+        HORIZON.times { |step| total += imagination.step(plans.map { |plan| [plan[step]] })[1] }
+        Gym::Tensors.floats(total)
+      end
+
+      hanging = [[0.0], [0.0]]
+      scores = evaluate(imagination, hanging, Array.new(COPIES) { |index| [index.even? ? 0.0 : 1.0] * HORIZON })
+      p scores.uniq.size
+      p scores[1] > scores[0]
+    output: |
+      2
+      true
+  - title: { pl: Poprawianie planu, en: Improving the plan }
+    text:
+      pl: |
+        Planujemy metodą CEM, tą samą, którą wcześniej uczyliśmy pływaka. Tym razem szukamy nie wag polityki, tylko ciągu akcji: losujemy plany wokół bieżącego, zostawiamy 6 najlepszych i powtarzamy.
+      en: |
+        We plan with CEM, the same method we used to teach the swimmer. This time we search not for the weights of a policy but for a sequence of actions: we draw plans around the current one, keep the 6 best and repeat.
+    code: |
+      RANDOM = Gym::Generator.new(0)
+
+      def improve(imagination, state, plan)
+        deviation = [0.7] * HORIZON
+        2.times do
+          plans = Array.new(COPIES) do
+            plan.zip(deviation).map { |center, spread| RANDOM.normal(center, spread).clamp(-1.0, 1.0) }
+          end
+          elite = plans.zip(evaluate(imagination, state, plans)).max_by(6, &:last).map(&:first).transpose
+          plan = elite.map { |values| values.sum / values.size }
+          deviation = elite.zip(plan).map do |values, center|
+            Math.sqrt(values.sum { |value| (value - center)**2 } / values.size) + 0.05
+          end
+        end
+        plan
+      end
+
+      plan = improve(imagination, hanging, [0.0] * HORIZON)
+      p plan.size
+      p plan.all? { |value| value.between?(-1.0, 1.0) }
+    output: |
+      25
+      true
+  - title: { pl: Sterowanie predykcyjne, en: Predictive control }
+    text:
+      pl: |
+        Z planu wykonujemy tylko pierwszą akcję, a potem planujemy od nowa ze stanu, który naprawdę nastąpił. Resztę starego planu przesuwamy o krok jako początek następnego. To MPC (model predictive control). Po 6 sekundach symulacji wahadło stoi.
+      en: |
+        We carry out only the first action of the plan and then plan again from the state that really followed. The rest of the old plan is shifted by one step and starts the next one. This is MPC (model predictive control). After 6 seconds of simulation the pendulum
+        is standing.
+    code: |
+      env.reset(seed: 0)
+      simulation = env.unwrapped.simulation
+      plan = [0.0] * HORIZON
+      heights = Array.new(120) do
+        plan = improve(imagination, [simulation.qpos.to_a, simulation.qvel.to_a], plan)
+        action = plan.first
+        plan = plan.drop(1) << 0.0
+        env.step([action]).last[:height]
+      end
+      p heights.first < -0.9
+      p heights.last(10).min > 0.9
+    output: |
+      true
+      true
+exercise:
+  text:
+    pl: |
+      Policz, ile kroków środowiska wykonały kopie w czasie całego epizodu: na każdy z 120 kroków przypadają 2 poprawki planu, 32 kopie i 25 kroków w przód. Na koniec zamknij `env`; kopie zamknie `at_exit`.
+    en: |
+      Compute how many environment steps the copies made during the whole episode: each of the 120 steps takes 2 improvements of the plan, 32 copies and 25 steps ahead. At the end close `env`; `at_exit` will close the copies.
+  code: |
+    p heights.size * 2 * COPIES * HORIZON
+    env.close
+  output: |
+    192000

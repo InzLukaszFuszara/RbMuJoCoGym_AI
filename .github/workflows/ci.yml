@@ -8,7 +8,7 @@ on:
         description: Platforma
         type: choice
         default: all
-        options: [all, linux-x64, linux-arm64, ros2, examples, minari, windows]
+        options: [all, linux-x64, linux-arm64, ros2, examples, tutorials, minari, windows]
       ruby:
         description: Ruby (zbiory D4RL zawsze 3.4)
         type: choice
@@ -137,6 +137,43 @@ jobs:
             echo "$((SECONDS - start)) s"
           done
           exit $failed
+
+  # Czytelnik na czystej maszynie: instalacja według strony, a potem każdy tutorial po polsku i po angielsku.
+  tutorials:
+    name: Tutoriale, Ruby ${{ matrix.ruby }}
+    if: contains(fromJSON('["all", "tutorials"]'), inputs.platform)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ${{ fromJSON(inputs.ruby == 'all' && '["3.1", "3.2", "3.3", "3.4", "4.0"]' || format('["{0}"]', inputs.ruby)) }}
+    env:
+      # Emulator ROS 2 wymaga Ruby 3.2.
+      MISSING_GEMS: ${{ matrix.ruby == '3.1' && 'rbros2_emulator' || '' }}
+    defaults:
+      run:
+        working-directory: tutorials
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      # LibTorch i MuJoCo pobiera sam test, poleceniami ze strony instalacji.
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libosmesa6 libhdf5-dev
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Strona w docs odpowiada źródłom
+        run: |
+          npm run build
+          git diff --exit-code --stat -- ../docs
+      - name: Instalacja według strony
+        run: npm run test:install
+      - name: Tutoriale i strona
+        run: npx cucumber-js
 
   # Prawdziwe zbiory D4RL z serwera Minari.
   minari:

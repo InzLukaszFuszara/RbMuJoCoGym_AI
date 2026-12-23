@@ -1,0 +1,160 @@
+id: vision
+level: expert
+title: { pl: Robot, który widzi, en: A robot that sees }
+summary:
+  pl: Naucz sieć splotową znajdować cel na obrazie z kamery i steruj ramieniem na tej podstawie.
+  en: Train a convolutional network to find the goal in a camera image and control the arm with it.
+steps:
+  - title: { pl: Obraz w obserwacji, en: An image in the observation }
+    text:
+      pl: |
+        Prawdziwy robot nie dostaje współrzędnych celu, tylko obraz. `PixelObservation` dodaje do obserwacji klucz `:pixels`: przy `rgbd_tuple` są to trzy kanały kolorów i kanał głębi, wszystkie od 0 do 1.
+
+        Zbieramy 400 obrazów z losowymi celami. Położenie celu posłuży tylko jako odpowiedź w czasie uczenia.
+      en: |
+        A real robot does not get the coordinates of the goal, only an image. `PixelObservation` adds the `:pixels` key to the observation: with `rgbd_tuple` these are three color channels and a depth channel, all from 0 to 1.
+
+        We collect 400 images with random goals. The position of the goal will only serve as the answer during training.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+      Torch = RbTorchAI
+      NN = Torch::Nn
+      SIZE = 48
+      Torch.manual_seed(0)
+
+      env = Gym::Wrappers::PixelObservation.new(
+        Gym.make('FetchReach-v4', render_mode: 'rgbd_tuple', width: SIZE, height: SIZE,
+                                  default_camera_config: { distance: 0.8, elevation: -35.0 })
+      )
+
+      def collect(env, seeds)
+        pairs = seeds.map do |seed|
+          observation, = env.reset(seed: seed)
+          [observation[:pixels], observation[:desired_goal].to(:float32)]
+        end
+        pairs.transpose.map { |tensors| Torch.stack(tensors, 0) }
+      end
+
+      images, goals = collect(env, 1000...1400)
+      p images.sizes
+      p goals.sizes
+    output: |
+      [400, 4, 48, 48]
+      [400, 3]
+  - title: { pl: Sieć wskazująca punkty, en: A network that points }
+    text:
+      pl: |
+        Warstwy splotowe tworzą 16 map. `softmax` zamienia każdą w wagi, które sumują się do 1, a średnia ważona współrzędnych pikseli mówi, na jaki punkt obrazu mapa wskazuje (spatial softmax). Do każdego punktu dodajemy głębię w tym miejscu.
+
+        Głębia w tej scenie mieści się w wąskim zakresie, więc rozciągamy ją przed użyciem.
+      en: |
+        Convolutional layers create 16 maps. `softmax` turns each one into weights that add up to 1, and the weighted average of the pixel coordinates tells which point of the image the map points to (spatial softmax). We add the depth at this
+        place to every point.
+
+        The depth in this scene has a narrow range, so we stretch it before use.
+    code: |
+      class GoalFinder < NN::Module
+        POINTS = 16
+        SIDE = SIZE / 2
+
+        def initialize(center)
+          super('GoalFinder')
+          @center = center
+          @edges = register_module('edges', NN::Conv2dImpl.new(4, 16, 5, stride: 2, padding: 2))
+          @maps = register_module('maps', NN::Conv2dImpl.new(16, POINTS, 3, padding: 1))
+          @hidden = register_module('hidden', NN::LinearImpl.new(3 * POINTS, 64))
+          @output = register_module('output', NN::LinearImpl.new(64, 3))
+          line = Torch.linspace(-1, 1, SIDE)
+          @columns = line.repeat([SIDE])
+          @rows = line.reshape([-1, 1]).expand([SIDE, SIDE]).reshape([-1])
+          @shift = Torch.tensor([0.5, 0.5, 0.5, 0.96]).reshape([4, 1, 1])
+          @scale = Torch.tensor([2.0, 2.0, 2.0, 50.0]).reshape([4, 1, 1])
+        end
+
+        def forward(images)
+          images = (images - @shift) * @scale
+          weights = @maps.forward(@edges.forward(images).relu).flatten(2).softmax(-1)
+          depth = images.narrow(1, 3, 1).slice(2, 0, SIZE, 2).slice(3, 0, SIZE, 2).flatten(2)
+          points = [@columns, @rows, depth].map { |values| (weights * values).sum([-1]) }
+          (@output.forward(@hidden.forward(Torch.cat(points, 1)).relu) * 0.1) + @center
+        end
+      end
+
+      finder = GoalFinder.new(goals.mean([0]))
+      p Torch::NoGradGuard.new { finder.forward(images.narrow(0, 0, 2)) }.sizes
+    output: |
+      [2, 3]
+  - title: { pl: Uczenie, en: Training }
+    text:
+      pl: |
+        To zwykłe uczenie nadzorowane: obraz na wejściu, położenie celu na wyjściu. Błąd mierzymy w centymetrach na 50 obrazach, których sieć nie widziała. Ruby nie zna rozmiaru tensorów, więc co jakiś czas przypominamy mu `GC.start` o zwolnieniu pamięci.
+
+        Uczenie trwa kilka sekund.
+      en: |
+        This is ordinary supervised learning: an image goes in and the position of the goal comes out. We measure the error in centimeters on 50 images the network has not seen. Ruby does not know the size of tensors, so from time to time we remind it to
+        free memory with `GC.start`.
+
+        Training takes several seconds.
+    code: |
+      test_images, test_goals = collect(env, 5000...5050)
+      error = lambda do
+        Torch::NoGradGuard.new do
+          100 * (finder.forward(test_images) - test_goals).square.sum([1]).sqrt.mean.item
+        end
+      end
+
+      before = error.call
+      optimizer = Torch::Optim::Adam.new(finder.parameters, lr: 3e-3)
+      400.times do |step|
+        GC.start if (step % 20).zero?
+        chosen = Torch.randint(0, 400, [64])
+        difference = finder.forward(images.index_select(0, chosen)) - goals.index_select(0, chosen)
+        optimizer.zero_grad
+        (difference * 10.0).square.mean.backward
+        optimizer.step
+      end
+      after = error.call
+      p before > 8.0
+      p after < 5.0
+    output: |
+      true
+      true
+  - title: { pl: Sterowanie z obrazu, en: Control from the image }
+    text:
+      pl: |
+        Teraz robot patrzy raz na początku epizodu, zapamiętuje przewidziany cel i jedzie do niego zwykłym regulatorem. Prawdziwego celu (`desired_goal`) nie używamy nigdzie.
+      en: |
+        Now the robot looks once at the beginning of the episode, remembers the predicted goal and moves to it with an ordinary controller. We do not use the true goal (`desired_goal`) anywhere.
+    code: |
+      def reach_by_sight(env, finder, seed)
+        observation, = env.reset(seed: seed)
+        seen = Torch::NoGradGuard.new { finder.forward(observation[:pixels].unsqueeze(0)) }[0].to(:float64)
+        info = {}
+        15.times do
+          offset = (seen - observation[:achieved_goal]) * 10.0
+          observation, _, _, _, info = env.step([*Gym::Tensors.floats(offset), 0.0])
+        end
+        info[:is_success]
+      end
+
+      successes = (9000...9020).count { |seed| reach_by_sight(env, finder, seed) }
+      p successes >= 14
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Czy sieć naprawdę korzysta z obrazu? Podaj jej dla każdego testowego celu ten sam, pierwszy obraz i sprawdź, że średni błąd w centymetrach jest co najmniej dwa razy większy niż `after`.
+    en: |
+      Does the network really use the image? Give it the same first image for every test goal and check that the average error in centimeters is at least twice as large as `after`.
+  code: |
+    blind = Torch::NoGradGuard.new do
+      same = finder.forward(test_images.narrow(0, 0, 1)).expand([50, 3])
+      100 * (same - test_goals).square.sum([1]).sqrt.mean.item
+    end
+    p blind > 2 * after
+    env.close
+  output: |
+    true

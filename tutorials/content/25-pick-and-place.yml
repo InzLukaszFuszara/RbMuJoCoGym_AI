@@ -1,0 +1,128 @@
+id: pick-and-place
+level: intermediate
+title: { pl: Podnieś i przenieś, en: Pick and place }
+summary:
+  pl: Zaprogramuj chwytanie jako maszynę stanów i zbierz wzorcowe przebiegi.
+  en: Program grasping as a state machine and collect example runs.
+steps:
+  - title: { pl: Stan robota, en: The state of the robot }
+    text:
+      pl: |
+        W `FetchPickAndPlace-v4` cel bywa w powietrzu, więc klocek trzeba chwycić. Obserwacja ma 25 liczb. Potrzebujemy chwytaka (0–2) i rozwarcia obu palców (9 i 10), a położenie klocka
+        i cel są w osobnych tensorach.
+      en: |
+        In `FetchPickAndPlace-v4` the goal is sometimes in the air, so the block has to be grasped. The observation has 25 numbers. We need the gripper (0–2) and the opening of both fingers
+        (9 and 10); the position of the block and the goal are in separate tensors.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      State = Struct.new(:gripper, :width, :block, :goal) do
+        def self.from(observation)
+          values = Gym::Tensors.floats(observation[:observation])
+          new(values.first(3), values[9] + values[10], Gym::Tensors.floats(observation[:achieved_goal]),
+              Gym::Tensors.floats(observation[:desired_goal]))
+        end
+
+        # Odległość w poziomie i wysokość chwytaka nad klockiem.
+        def aside = Gym::Tensors.distance(gripper.first(2), block.first(2))
+        def above = gripper[2] - block[2]
+      end
+
+      env = Gym.make('FetchPickAndPlace-v4')
+      observation, = env.reset(seed: 0)
+      state = State.from(observation)
+      p state.above > 0.05
+      p state.width < 0.01
+    output: |
+      true
+      true
+  - title: { pl: Cztery etapy, en: Four stages }
+    text:
+      pl: |
+        Etap wynika z bieżącego stanu, a nie z licznika kroków. Dzięki temu robot sam wraca do wcześniejszego etapu, gdy coś pójdzie nie tak.
+
+        - `:approach`: leć nad klocek z otwartymi palcami,
+        - `:descend`: opuść się,
+        - `:grasp`: zamknij palce; klocek ma 5 cm, więc rozwarcie zatrzyma się w okolicy 0,05,
+        - `:carry`: nieś do celu.
+      en: |
+        The stage follows from the current state and not from a step counter. This way the robot returns to an earlier stage by itself when something goes wrong.
+
+        - `:approach`: fly above the block with open fingers,
+        - `:descend`: go down,
+        - `:grasp`: close the fingers; the block is 5 cm wide, so the opening stops at about 0.05,
+        - `:carry`: carry it to the goal.
+    code: |
+      def stage(state)
+        return :approach if state.aside > 0.02
+        return :descend if state.above.abs > 0.01
+
+        state.width > 0.052 ? :grasp : :carry
+      end
+
+      p stage(state)
+    output: |
+      :approach
+  - title: { pl: Akcje, en: Actions }
+    text:
+      pl: |
+        Każdy etap to punkt, do którego ma jechać chwytak, i polecenie dla palców: 1 otwiera, -1 zamyka. W czasie zaciskania robot stoi.
+      en: |
+        Every stage is a point the gripper should go to and a command for the fingers: 1 opens and -1 closes them. While grasping, the robot stands still.
+    code: |
+      def pick_and_place(observation)
+        state = State.from(observation)
+        x, y, z = state.block
+        target, fingers = { approach: [[x, y, z + 0.1], 1.0], descend: [state.block, 1.0],
+                            grasp: [state.gripper, -1.0], carry: [state.goal, -1.0] }.fetch(stage(state))
+        [*target.zip(state.gripper).map { |wanted, current| (10.0 * (wanted - current)).clamp(-1.0, 1.0) }, fingers]
+      end
+
+      stages = []
+      info = {}
+      50.times do
+        stages << stage(State.from(observation))
+        observation, _, _, _, info = env.step(pick_and_place(observation))
+      end
+      p stages.uniq
+      p info[:is_success]
+    output: |
+      [:approach, :descend, :grasp, :carry]
+      true
+  - title: { pl: Skuteczność, en: Success rate }
+    text:
+      pl: |
+        Reguły radzą sobie w większości z 20 losowych ustawień. Takie przebiegi są dobrym materiałem do nauki przez naśladowanie, bo sieć nie musi sama odkryć chwytania.
+      en: |
+        The rules cope with most of the 20 random setups. Such runs are good material for learning by imitation, because the network does not have to discover grasping on its own.
+    code: |
+      successes = 20.times.count do |seed|
+        observation, = env.reset(seed: seed)
+        info = {}
+        50.times { observation, _, _, _, info = env.step(pick_and_place(observation)) }
+        info[:is_success]
+      end
+      p successes >= 16
+      env.close
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Sprawdź, że robot naprawdę podnosi klocek: w epizodzie z ziarnem 3 (cel w powietrzu) wypisz, czy największa wysokość klocka przekroczyła początkową o ponad 5 cm.
+    en: |
+      Check that the robot really lifts the block: in the episode with seed 3 (goal in the air) print whether the greatest height of the block exceeded the initial one by more than 5 cm.
+  code: |
+    env = Gym.make('FetchPickAndPlace-v4')
+    observation, = env.reset(seed: 3)
+    heights = [observation[:achieved_goal][2].item]
+    50.times do
+      observation, = env.step(pick_and_place(observation))
+      heights << observation[:achieved_goal][2].item
+    end
+    p heights.max - heights.first > 0.05
+    env.close
+  output: |
+    true

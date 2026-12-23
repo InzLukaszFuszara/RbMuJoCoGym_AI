@@ -1,0 +1,137 @@
+id: push-block
+level: basic
+title: { pl: Popchnij klocek, en: Push a block }
+summary:
+  pl: Rozłóż zadanie na etapy i przesuń klocek do celu ramieniem Fetch.
+  en: Split the task into stages and push a block to the goal with the Fetch arm.
+steps:
+  - title: { pl: Co widzi robot, en: What the robot sees }
+    text:
+      pl: |
+        W `FetchPush-v4` celem nie jest już położenie chwytaka, tylko klocka: `achieved_goal` to klocek, a `desired_goal` miejsce
+        na stole. Położenie chwytaka to pierwsze trzy liczby `observation[:observation]`.
+        `Tensors.distance` liczy odległość dwóch punktów w metrach.
+      en: |
+        In `FetchPush-v4` the goal is no longer about the gripper but about the block: `achieved_goal` is the block, and
+        `desired_goal` a place on the table. The position of the gripper is the first three numbers of `observation[:observation]`.
+        `Tensors.distance` computes the distance between two points in meters.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      def read(observation)
+        gripper = Gym::Tensors.floats(observation[:observation]).first(3)
+        [gripper, Gym::Tensors.floats(observation[:achieved_goal]), Gym::Tensors.floats(observation[:desired_goal])]
+      end
+
+      env = Gym.make('FetchPush-v4')
+      observation, = env.reset(seed: 1)
+      gripper, block, goal = read(observation)
+      puts "gripper to block: #{(100 * Gym::Tensors.distance(gripper.first(2), block.first(2))).round} cm"
+      puts "block to goal: #{(100 * Gym::Tensors.distance(block, goal)).round} cm"
+    output: |
+      gripper to block: 14 cm
+      block to goal: 11 cm
+  - title: { pl: Ustaw się za klockiem, en: Get behind the block }
+    text:
+      pl: |
+        Żeby pchnąć klocek w stronę celu, trzeba stanąć po przeciwnej stronie. `direction` to kierunek od klocka do celu o długości 1,
+        a punkt startu pchania leży 7 cm przed klockiem, licząc wzdłuż tego kierunku.
+      en: |
+        To push the block towards the goal, you have to be on the opposite side of it. `direction` is the direction from the block to the
+        goal with length 1, and pushing starts at a point 7 cm before the block, measured along this direction.
+    code: |
+      def direction(block, goal)
+        distance = Gym::Tensors.distance(block.first(2), goal.first(2))
+        [(goal[0] - block[0]) / distance, (goal[1] - block[1]) / distance]
+      end
+
+      def behind(block, goal)
+        x, y = direction(block, goal)
+        [block[0] - (0.07 * x), block[1] - (0.07 * y)]
+      end
+
+      p Gym::Tensors.distance(behind(block, goal), block.first(2)).round(3)
+      p Gym::Tensors.distance(behind(block, goal), goal.first(2)) > Gym::Tensors.distance(block.first(2), goal.first(2))
+    output: |
+      0.07
+      true
+  - title: { pl: Trzy etapy, en: Three stages }
+    text:
+      pl: |
+        Polityka wybiera etap na podstawie położeń:
+
+        1. chwytak leci wysoko nad stołem do punktu za klockiem, żeby go nie potrącić,
+        2. gdy jest nad tym punktem, opuszcza się,
+        3. gdy stoi za klockiem i na jednej linii z celem, pcha: mierzy w punkt tuż za klockiem.
+
+        `along` to odległość klocka przed chwytakiem w kierunku celu, a `aside` odchylenie w bok. Blisko celu robot przestaje się ruszać.
+      en: |
+        The policy chooses a stage from the positions:
+
+        1. the gripper flies high above the table to the point behind the block so as not to hit it,
+        2. when it is above that point, it goes down,
+        3. when it stands behind the block and in line with the goal, it pushes: it aims at a point just past the block.
+
+        `along` is the distance of the block in front of the gripper in the direction of the goal, and `aside` the deviation to the side.
+        Close to the goal the robot stops moving.
+    code: |
+      def push(observation)
+        gripper, block, goal = read(observation)
+        return [0.0] * 4 if Gym::Tensors.distance(block, goal) < 0.03
+
+        x, y = direction(block, goal)
+        ahead = [block[0] - gripper[0], block[1] - gripper[1]]
+        along = (ahead[0] * x) + (ahead[1] * y)
+        aside = ((ahead[0] * y) - (ahead[1] * x)).abs
+        start = behind(block, goal)
+        if along > 0.02 && aside < 0.02 && gripper[2] < 0.45
+          target = [block[0] + (0.02 * x), block[1] + (0.02 * y), 0.425]
+          gain = 5.0
+        else
+          above = Gym::Tensors.distance(start, gripper.first(2)) < 0.015
+          target = [*start, above ? 0.42 : 0.52]
+          gain = 10.0
+        end
+        [*target.zip(gripper).map { |wanted, current| gain * (wanted - current) }, 0.0]
+      end
+
+      info = {}
+      50.times { observation, _, _, _, info = env.step(push(observation)) }
+      p info[:is_success]
+    output: |
+      true
+  - title: { pl: Skuteczność, en: Success rate }
+    text:
+      pl: Sprawdzamy 20 różnych ustawień klocka i celu. Bez uczenia, samą geometrią, robot radzi sobie prawie zawsze.
+      en: We check 20 different placements of the block and the goal. Without learning, using geometry alone, the robot almost always succeeds.
+    code: |
+      successes = 20.times.count do |seed|
+        observation, = env.reset(seed: seed)
+        info = {}
+        50.times { observation, _, _, _, info = env.step(push(observation)) }
+        info[:is_success]
+      end
+      p successes >= 18
+      env.close
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Jak często klocek trafia do celu, gdy robot stoi w miejscu? Policz udane epizody dla ziaren od 0 do 19 i akcji zerowej.
+      Czasem cel losuje się tuż przy klocku.
+    en: |
+      How often is the block at the goal when the robot does not move? Count the successful episodes for seeds from 0 to 19 with a zero
+      action. Sometimes the goal is drawn right next to the block.
+  code: |
+    lazy = Gym.make('FetchPush-v4')
+    count = 20.times.count do |seed|
+      lazy.reset(seed: seed)
+      lazy.step([0.0] * 4).last[:is_success]
+    end
+    puts "#{count} / 20"
+    lazy.close
+  output: |
+    1 / 20

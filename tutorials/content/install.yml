@@ -1,0 +1,68 @@
+intro:
+  pl: |
+    Tutoriale działają na Linuksie x86_64 i ARM64, na zwykłym procesorze, bez karty graficznej. Potrzebujesz Ruby 3.1 lub nowszego z nagłówkami (do tutorialu
+    o ROS 2 wersji 3.2), kompilatora C++20, `make`, `curl` i Pythona 3 z `pip` do pobrania bibliotek. Do obrazów służy EGL albo OSMesa, a do zbiorów danych HDF5.
+    Na Ubuntu 24.04 wszystko to instaluje polecenie:
+    `sudo apt install build-essential ruby-full ruby-dev python3-pip curl libegl1 libosmesa6 libhdf5-dev`. Na Windows użyj WSL 2.
+
+    Wszystkie polecenia wykonaj w jednym oknie terminala.
+  en: |
+    The tutorials run on Linux x86_64 and ARM64, on an ordinary processor, without a graphics card. You need Ruby 3.1 or newer with headers (3.2 for the ROS 2
+    tutorial), a C++20 compiler, `make`, `curl`, and Python 3 with `pip` to download the libraries. Pictures need EGL or OSMesa, and datasets need HDF5.
+    On Ubuntu 24.04 this command installs all of it:
+    `sudo apt install build-essential ruby-full ruby-dev python3-pip curl libegl1 libosmesa6 libhdf5-dev`. On Windows use WSL 2.
+
+    Run all commands in the same terminal window.
+steps:
+  - title: { pl: Pobierz LibTorch, en: Download LibTorch }
+    text:
+      pl: |
+        LibTorch liczy tensory i sieci neuronowe. Gem `rbtorch_ai` łączy się z nią przy kompilacji i przy każdym uruchomieniu, więc nie usuwaj ani nie przenoś
+        tego katalogu.
+      en: |
+        LibTorch computes tensors and neural networks. The `rbtorch_ai` gem links to it when it is compiled and every time it runs, so do not delete or move
+        this directory.
+    code: |
+      curl -fsSLO https://raw.githubusercontent.com/InzLukaszFuszara/RbTorch_AI/main/tools/libtorch_fetch.py
+      python3 -B libtorch_fetch.py {{libtorch}} "$HOME/.local/opt/libtorch"
+      export LIBTORCH="$HOME/.local/opt/libtorch/libtorch-{{libtorch}}-cpu"
+  - title: { pl: Pobierz MuJoCo, en: Download MuJoCo }
+    text:
+      pl: |
+        MuJoCo liczy fizykę. Bierzemy je z paczki Pythona, ale sam Python nie będzie potem potrzebny. Gem szuka biblioteki w zmiennej `MUJOCO_LIB`. Ostatni wiersz
+        dopisuje ją do `~/.bashrc`, żeby działała też w nowych oknach terminala.
+      en: |
+        MuJoCo computes the physics. We take it from a Python package, but Python itself will not be needed later. The gem looks for the library in the `MUJOCO_LIB`
+        variable. The last line adds it to `~/.bashrc` so that it also works in new terminal windows.
+    code: |
+      MUJOCO_DIR="$HOME/.local/opt/mujoco-{{mujoco}}"
+      python3 -m pip download "mujoco-core=={{mujoco}}" --no-deps --only-binary=:all: --python-version 313 \
+        --platform "manylinux_2_28_$(uname -m)" -d "$MUJOCO_DIR"
+      python3 -m zipfile -e "$MUJOCO_DIR"/*.whl "$MUJOCO_DIR"
+      export MUJOCO_LIB="$MUJOCO_DIR/mujoco/libmujoco.so.{{mujoco}}"
+      echo "export MUJOCO_LIB=\"$MUJOCO_LIB\"" >> "$HOME/.bashrc"
+  - title: { pl: Zainstaluj gem, en: Install the gem }
+    text:
+      pl: |
+        Razem z nim instalują się `rb_mujoco` i `rbtorch_ai`. Ten drugi kompiluje się kilka minut na czterech rdzeniach i nic wtedy nie wypisuje. Przy pamięci mniejszej
+        niż 8 GB zmień `-j4` na `-j1`: będzie wolniej, ale kompilator nie wyczerpie pamięci.
+      en: |
+        This also installs `rb_mujoco` and `rbtorch_ai`. The latter compiles for a few minutes on four cores and prints nothing in the meantime. With less than 8 GB of
+        memory change `-j4` to `-j1`: it will be slower, but the compiler will not run out of memory.
+    code: |
+      export MAKEFLAGS="-j4"
+      gem install --user-install --no-document rbmujocogym_ai
+  - title: { pl: Zainstaluj gemy dla ekspertów, en: Install the gems for experts }
+    text:
+      pl: Te gemy są potrzebne tylko w trzech tutorialach eksperckich. Możesz wrócić tu później.
+      en: These gems are needed only in three expert tutorials. You can come back to this step later.
+    code: |
+      gem install --user-install --no-document rbtorchrl_ai rbros2_emulator
+  - title: { pl: Sprawdź instalację, en: Check the installation }
+    text:
+      pl: To polecenie tworzy symulację ramienia i zaczyna epizod. Obserwacja ma 10 liczb.
+      en: This command creates a simulation of an arm and starts an episode. The observation has 10 numbers.
+    code: |
+      ruby -e 'require "rbmujocogym_ai"; p RbMuJoCoGymAI.make("FetchReach-v4").reset(seed: 0).first[:observation].sizes'
+    output: |
+      [10]

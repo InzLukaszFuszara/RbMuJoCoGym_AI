@@ -1,0 +1,99 @@
+id: cheetah-gait
+level: basic
+title: { pl: Naucz geparda biec, en: Make the cheetah run }
+summary:
+  pl: Wpraw robota w ruch falami sinus i znajdź najszybszy rytm.
+  en: Set a robot in motion with sine waves and find the fastest rhythm.
+steps:
+  - title: { pl: Robot bez planu, en: A robot without a plan }
+    text:
+      pl: |
+        `HalfCheetah-v5` ma dwie nogi po trzy stawy, więc akcja to sześć liczb. Nagroda rośnie z prędkością w prawo. Losowe akcje nie
+        prowadzą donikąd. `info[:x_position]` to położenie w metrach.
+
+        Przy wczytywaniu tego modelu MuJoCo może wypisać ostrzeżenie o ustawieniu `settotalmass`. Można je pominąć.
+      en: |
+        `HalfCheetah-v5` has two legs with three joints each, so an action is six numbers. The reward grows with the speed to the right.
+        Random actions lead nowhere. `info[:x_position]` is the position in meters.
+
+        When this model is loaded, MuJoCo may print a warning about the `settotalmass` setting. You can ignore it.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      # Bieg przez 200 kroków, czyli 10 sekund. Blok zamienia czas w sekundach na akcję.
+      def distance(env)
+        env.reset(seed: 0)
+        info = nil
+        200.times { |step| info = env.step(yield(step * env.dt)).last }
+        info[:x_position]
+      end
+
+      env = Gym.make('HalfCheetah-v5', max_episode_steps: 200, reset_noise_scale: 0.0)
+      env.action_space.seed(0)
+      p distance(env) { env.action_space.sample }.abs < 3.0
+    output: |
+      true
+  - title: { pl: Rytm, en: Rhythm }
+    text:
+      pl: |
+        Chód to ruch, który się powtarza. Każdy staw dostaje falę sinus o tej samej częstotliwości, ale kolejne stawy są przesunięte
+        w fazie. Stawy przedniej nogi poruszają się odwrotnie niż tylnej.
+      en: |
+        Walking is a repeating motion. Every joint gets a sine wave of the same frequency, but consecutive joints are shifted in phase.
+        The joints of the front leg move opposite to those of the back leg.
+    code: |
+      def gait(time, frequency, phase)
+        angle = 2.0 * Math::PI * frequency * time
+        back = [0.0, 1.0, 2.0].map { |joint| Math.sin(angle + (joint * phase)) }
+        front = [0.5, 1.5, 2.5].map { |joint| -Math.sin(angle + (joint * phase)) }
+        back + front
+      end
+
+      p gait(0.0, 1.5, 0.0).size
+      p gait(0.1, 1.5, -1.5).map { |value| value.round(2) }
+    output: |
+      6
+      [0.81, -0.53, -0.88, -0.19, 0.97, 0.33]
+  - title: { pl: Szukanie najlepszego chodu, en: Searching for the best gait }
+    text:
+      pl: |
+        Nie wiemy, który rytm jest dobry, więc sprawdzamy 16 kombinacji częstotliwości i przesunięcia fazy. To najprostsza metoda
+        uczenia: spróbuj wielu ustawień i zostaw najlepsze.
+      en: |
+        We do not know which rhythm is good, so we check 16 combinations of frequency and phase shift. This is the simplest way of
+        learning: try many settings and keep the best one.
+    code: |
+      results = [1.0, 1.5, 2.0, 3.0].product([-1.5, -0.5, 0.5, 1.5]).to_h do |frequency, phase|
+        [[frequency, phase], distance(env) { |time| gait(time, frequency, phase) }]
+      end
+      best, record = results.max_by(&:last)
+      p results.size
+      p record > 3.0
+    output: |
+      16
+      true
+  - title: { pl: W którą stronę, en: Which direction }
+    text:
+      pl: |
+        Złe przesunięcie fazy może nawet cofać robota. Dlatego nagroda liczy prędkość ze znakiem, a nie samą szybkość.
+      en: |
+        A wrong phase shift can even make the robot go backwards. This is why the reward counts velocity with its sign and not just the
+        speed.
+    code: |
+      p results.values.min.negative?
+      p best.size
+    output: |
+      true
+      2
+exercise:
+  text:
+    pl: Sprawdź, że najlepszy chód z siłą zmniejszoną do 30% prowadzi na mniejszą odległość niż z pełną.
+    en: Check that the best gait with the force reduced to 30% covers a smaller distance than with full force.
+  code: |
+    weak = distance(env) { |time| gait(time, *best).map { |value| 0.3 * value } }
+    p weak < record
+    env.close
+  output: |
+    true

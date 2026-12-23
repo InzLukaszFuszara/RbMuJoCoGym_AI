@@ -54,7 +54,7 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 - Zmiany trafiają do gałęzi `main` przez pull requesty, po jednym na wersję. Scala je właściciel repozytorium.
 - Opis pull requesta mówi, co sprawdzono, a czego nie.
 - CI uruchamia się tylko ręcznie: Actions > CI > Run workflow. Pole `platform` wybiera Linux x86_64, Linux ARM64, prawdziwy
-  ROS 2 Jazzy (`ros2`), zbiory D4RL porównywane z oryginałem (`minari`) albo Windows. Maszyny GitHuba mają dostęp do
+  ROS 2 Jazzy (`ros2`), przykłady (`examples`), tutoriale (`tutorials`), zbiory D4RL porównywane z oryginałem (`minari`) albo Windows. Maszyny GitHuba mają dostęp do
   packages.ros.org i Hugging Face, którego może nie mieć środowisko programisty.
 - Wersja jest gotowa, gdy CI przeszło na wszystkich platformach.
 - MuJoCo przy niektórych błędach kończy cały proces, więc brak wiersza `runs` w wyniku testów oznacza przerwanie, a nie
@@ -65,6 +65,11 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 - Zasady zgodności wersji są w [README.md](README.md#zgodność-kolejnych-wersji). Zmiana, która je łamie, wymaga 2.0.0.
 - Każda publiczna klasa, metoda i stała ma opis. Rzeczy pomocnicze są prywatne (`private_constant`) albo mają `@private`.
   Sprawdza to test, a dokumentację tworzy `bundle exec rake docs`.
+- [Tutoriale](tutorials/README.md) mają po 20, 10 i 5 lekcji na trzech poziomach, każdą po polsku i po angielsku. Źródła są
+  w `tutorials`, a zbudowana strona w `docs/index.html`, skąd publikuje ją GitHub Pages (gałąź `main`, katalog `/docs`).
+  Po zmianie źródeł zapisz też nowy `docs/index.html`.
+- Tutoriale sprawdza Gherkin/Cucumber: scenariusz kopiuje kod ze strony, uruchamia go krok po kroku i porównuje wynik.
+  Zmiana API, z którego korzystają, wymaga ich ponownego uruchomienia (platforma `tutorials` w CI).
 - Kod z README.md i [TUTORIAL.md](TUTORIAL.md) wykonują testy, razem z porównaniem wyniku.
 
 ### Wydanie
@@ -76,8 +81,8 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 
 ## VISUAL.md
 
-[VISUAL.md](VISUAL.md) opisuje, jak testować interfejs graficzny. Przeczytaj go przed zmianą okna, kamery, znaczników
-albo renderera. Zawiera:
+[VISUAL.md](VISUAL.md) opisuje, jak testować interfejs graficzny. Przeczytaj go przed zmianą okna, kamery, znaczników,
+renderera albo strony z tutorialami. Zawiera:
 
 - kiedy test jest potrzebny,
 - obsługę myszą i klawiaturą: sekwencja zrzutów ekranu po każdym pojedynczym kroku,

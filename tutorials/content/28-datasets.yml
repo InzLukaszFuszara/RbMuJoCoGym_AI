@@ -1,0 +1,93 @@
+id: datasets
+level: intermediate
+title: { pl: Nagraj zbiór danych, en: Record a dataset }
+summary:
+  pl: Zapisz przebiegi w formacie Minari, otwórz je i odtwórz w symulacji.
+  en: Save runs in the Minari format, open them and replay them in the simulation.
+steps:
+  - title: { pl: Nagrywanie, en: Recording }
+    text:
+      pl: |
+        `Recorder` to nakładka, która zapamiętuje każdy epizod: obserwacje, akcje, nagrody i ziarno. Używasz jej jak zwykłego środowiska. Kulka jedzie prosto do celu. Ta część gema ma osobny `require` i potrzebuje biblioteki systemowej HDF5.
+      en: |
+        `Recorder` is a wrapper that remembers every episode: observations, actions, rewards and the seed. You use it like an ordinary environment. The ball goes straight to the goal. This part of the gem has a separate `require` and needs the HDF5
+        system library.
+    code: |
+      require 'fileutils'
+      require 'rbmujocogym_ai/datasets'
+
+      Gym = RbMuJoCoGymAI
+
+      recorder = Gym::Datasets::Recorder.new(Gym.make('PointMaze_Open-v3', max_episode_steps: 200))
+      3.times do |seed|
+        observation, = recorder.reset(seed: seed)
+        200.times do
+          offset = observation[:desired_goal] - observation[:achieved_goal]
+          speed = observation[:observation].narrow(0, 2, 2)
+          observation, = recorder.step((offset * 4.0) - speed)
+        end
+      end
+      p recorder.episodes.size
+    output: |
+      3
+  - title: { pl: Zapis na dysk, en: Saving to disk }
+    text:
+      pl: |
+        `save` tworzy zbiór w formacie Minari, który czyta też Python. Nazwa ma postać `zadanie/nazwa-v0`. Podajemy katalog, żeby pliki trafiły obok programu; bez niego zbiór zapisuje się w `~/.minari/datasets`.
+        Zapis nie nadpisuje istniejącego zbioru, dlatego najpierw usuwamy poprzedni.
+      en: |
+        `save` creates a dataset in the Minari format, which Python can read too. The name has the form `task/name-v0`. We give a directory so that the files end up next to the program; without it the dataset is saved in
+        `~/.minari/datasets`. Saving does not overwrite an existing dataset, so we first delete the previous one.
+    code: |
+      FileUtils.rm_rf('maze-direct-v0')
+      dataset = recorder.save('maze/direct-v0', directory: 'maze-direct-v0', algorithm_name: 'direct')
+      p dataset.size
+      p dataset.total_steps
+      recorder.close
+    output: |
+      3
+      600
+  - title: { pl: Odczyt, en: Reading }
+    text:
+      pl: |
+        `Datasets.open` otwiera zbiór po nazwie albo katalogu. Epizod o numerze 0 ma 200 akcji, ale 201 obserwacji, bo pierwsza pochodzi z `reset`. Zbiór można też przejść metodami `each`, `map` czy `sum`.
+      en: |
+        `Datasets.open` opens a dataset by name or directory. Episode number 0 has 200 actions but 201 observations, because the first one comes from `reset`. You can also go through a dataset with `each`, `map` or `sum`.
+    code: |
+      dataset = Gym::Datasets.open('maze-direct-v0')
+      episode = dataset[0]
+      p episode.actions.sizes
+      p episode.observations[:achieved_goal].sizes
+      p dataset.map { |item| item.rewards.sum.item }.all?(&:positive?)
+    output: |
+      [200, 2]
+      [201, 2]
+      true
+  - title: { pl: Powtórka, en: Replay }
+    text:
+      pl: |
+        `make_env` tworzy środowisko, z którego pochodzą dane, a `replay` powtarza w nim zapisane akcje i podaje największą różnicę. Zgodność oznacza, że dane pasują do bieżącej wersji symulacji.
+      en: |
+        `make_env` creates the environment the data comes from, and `replay` repeats the recorded actions in it and reports the greatest difference. A match means that the data fits the current version of the simulation.
+    code: |
+      env = dataset.make_env
+      comparison = Gym::Datasets.replay(episode, env)
+      p comparison.steps
+      p comparison.match?
+      env.close
+    output: |
+      200
+      true
+exercise:
+  text:
+    pl: |
+      Policz ze zbioru średnią odległość od celu w ostatnim kroku epizodu i sprawdź, że jest mniejsza niż 45 cm, czyli próg sukcesu.
+    en: |
+      Compute from the dataset the average distance from the goal in the last step of an episode, and check that it is less than 45 cm, the success threshold.
+  code: |
+    distances = dataset.map do |item|
+      Gym::Tensors.distance(item.observations[:achieved_goal][-1], item.observations[:desired_goal][-1])
+    end
+    p distances.sum / distances.size < 0.45
+  output: |
+    true
