@@ -23,7 +23,7 @@ Każda wersja jest gotowa, gdy:
 | [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | gotowa |
 | [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | gotowa |
 | [1.0.0](#100--stabilne-api) | Stabilne API | wydana |
-| [1.0.1](#101--zgodność-z-ruby-31-40) | Zgodność z Ruby 3.1–4.0 | gotowa |
+| [1.0.2](#102--zgodność-z-ruby-31-40) | Zgodność z Ruby 3.1–4.0 | gotowa |
 
 Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
@@ -97,7 +97,7 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 - [x] Dokumentacja wszystkich klas i tutorial tworzenia własnego środowiska
 - [x] Wydanie na [rubygems.org](https://rubygems.org/gems/rbmujocogym_ai)
 
-## 1.0.1 – zgodność z Ruby 3.1–4.0
+## 1.0.2 – zgodność z Ruby 3.1–4.0
 
 - [x] Testy na Ruby 3.1, 3.2, 3.3, 3.4 i 4.0: Linux x86_64 i ARM64, Windows, ROS 2 Jazzy
 - [x] Wszystkie przykłady na każdej z tych wersji

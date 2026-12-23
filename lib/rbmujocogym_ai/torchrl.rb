@@ -4,7 +4,9 @@ require 'rbmujocogym_ai'
 require 'rbtorchrl_ai'
 
 require_relative 'torchrl/hindsight'
+require_relative 'torchrl/pictures'
 require_relative 'torchrl/multi_agent'
+require_relative 'torchrl/single'
 require_relative 'torchrl/vector'
 
 module RbMuJoCoGymAI
@@ -30,12 +32,13 @@ module RbMuJoCoGymAI
 
     module_function
 
-    # Środowisko RbTorchRLAI::Envs::GymLikeEnv. Obserwacje mają typ dtype, a akcje granice z action_space.
+    # Środowisko Single, czyli RbTorchRLAI::Envs::GymLikeEnv z obrazem. Obserwacje mają typ dtype, a akcje
+    # granice z action_space.
     # from_pixels: dodaje obraz pod kluczem :pixels (Wrappers::PixelObservation).
     def wrap(env, seed: nil, dtype: :float32, from_pixels: false)
       env = Wrappers::PixelObservation.new(env) if from_pixels
-      RbTorchRLAI::Envs::GymLikeEnv.new(SymbolKeys.new(env), seed: seed, action_spec: spec(env.action_space, dtype),
-                                                             observation_spec: spec(env.observation_space, dtype))
+      Single.new(SymbolKeys.new(env), seed: seed, action_spec: spec(env.action_space, dtype),
+                                      observation_spec: spec(env.observation_space, dtype))
     end
 
     # Środowisko wielu agentów z grupą :agents, np. dla RbTorchRLAI::Objectives::MAPPOLoss.

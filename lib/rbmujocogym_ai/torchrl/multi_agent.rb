@@ -8,6 +8,8 @@ module RbMuJoCoGymAI
     # agentów na początku. W przeciwnym razie każdy agent ma osobny wpis: :agent_0, :agent_1 itd. Wpis :state to pełny
     # stan dla wspólnego krytyka, a :reward jest wspólną nagrodą.
     class MultiAgent < RbTorchRLAI::Envs::EnvBase
+      include Pictures
+
       Data = RbTorchRLAI::Data
       private_constant :Data
 
@@ -21,13 +23,23 @@ module RbMuJoCoGymAI
         @pending_seed = seed
         agents = source.possible_agents
         @groups = same_shapes? ? { agents: agents } : agents.to_h { |agent| [agent, [agent]] }
-        make_specs
+        create_specs
       end
 
       # Ziarno następnego resetu.
       def seed=(value)
         super
         @pending_seed = value
+      end
+
+      # Stan symulacji jest w obiekcie source, a nie w słowniku kroku, więc nie da się go zapisać.
+      def resumable? = false
+
+      # Po wczytaniu zaczyna się nowy epizod z nowym ziarnem, tak jak w GymLikeEnv.
+      def load_state_dict(state)
+        super
+        @pending_seed = RbTorchAI.randint(2**31, [1], generator: generator).item
+        self
       end
 
       # Reset w postaci oczekiwanej przez EnvBase z rbtorchrl_ai.
@@ -41,8 +53,8 @@ module RbMuJoCoGymAI
       def step_env(dict)
         observations, *results = source.step(actions(dict))
         reward, terminated, truncated = results.first(3).map { |values| values.values.first }
-        read(observations).update(reward: RbTorchAI.tensor([reward], dtype: @dtype), terminated: [terminated],
-                                  truncated: [truncated])
+        read(observations).update(reward: place(RbTorchAI.tensor([reward], dtype: @dtype)),
+                                  terminated: [terminated], truncated: [truncated])
       end
 
       # Zamyka środowisko.
@@ -54,9 +66,12 @@ module RbMuJoCoGymAI
         [source.observation_spaces, source.action_spaces].all? { |spaces| spaces.values.map(&:shape).uniq.size == 1 }
       end
 
+      def picture_sources = [source.single_agent_env]
+
       def grouped? = groups.key?(:agents)
 
-      def make_specs
+      # Nie make_specs: po tej nazwie EnvBase poznaje środowiska, które mogą zmienić batch_size.
+      def create_specs
         observations = group_specs(:observation, source.observation_spaces)
         state = Data::Unbounded.new(shape: source.state.sizes, dtype: @dtype)
         self.observation_spec = Data::Composite.new({ **observations, state: state })
@@ -85,10 +100,12 @@ module RbMuJoCoGymAI
           values = agents.map { |agent| observations.fetch(agent) }
           values = grouped? ? RbTorchAI.stack(values, 0) : values.first
           size = grouped? ? [agents.size] : []
-          [group, RbTorchRLAI::TensorDict.new({ observation: values.to(@dtype) }, size)]
+          [group, RbTorchRLAI::TensorDict.new({ observation: place(values) }, size)]
         end
-        RbTorchRLAI::TensorDict.new({ **entries, state: source.state.to(@dtype) })
+        RbTorchRLAI::TensorDict.new({ **entries, state: place(source.state) })
       end
+
+      def place(tensor) = tensor.to(@dtype).to(device: device)
     end
   end
 end

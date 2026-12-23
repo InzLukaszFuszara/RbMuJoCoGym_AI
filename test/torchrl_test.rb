@@ -49,6 +49,89 @@ class TorchRLTest < GymTest
     env&.close
   end
 
+  def test_new_seed_leaves_running_episodes
+    source = Gym.make_vec('InvertedPendulum-v5', 2, autoreset: :disabled)
+    env = TorchRL.wrap_vector(source, seed: 0)
+    running = env.reset
+    env.seed = 5
+    result = env.reset(running.set(:_reset, RbTorchAI.tensor([[true], [false]])))
+    current, = source.reset(mask: [false, false])
+    assert_close current, result[:observation], tolerance: 1e-6
+
+    # Drugie środowisko dostaje swoje ziarno dopiero teraz.
+    result = env.reset(result.set(:_reset, RbTorchAI.tensor([[false], [true]])))
+    env.seed = 5
+    assert_close env.reset[:observation], result[:observation]
+  ensure
+    env&.close
+  end
+
+  # Stanu MuJoCo nie ma w state_dict, więc wznowione zbieranie zaczyna nowe epizody.
+  def test_resumed_collector_starts_new_episodes
+    each_kind do |create|
+      first, second, third = Array.new(3) { collector(create.call) }
+      first.collect
+      state = first.state_dict
+      refute state.key?(:current)
+      results = [second, third].map do |resumed|
+        resumed.load_state_dict(state)
+        RbTorchAI.manual_seed(0)
+        resumed.collect
+      end
+      key = results.first.leaf_keys.first
+      assert_close(*results.map { |data| data.get(key) })
+    ensure
+      [first, second, third].compact.each { |item| item.env.close }
+    end
+  end
+
+  def test_batch_size_is_fixed
+    each_kind do |create|
+      env = create.call
+      assert_raises(NotImplementedError) { env.with_batch_size([7]) }
+    ensure
+      env&.close
+    end
+  end
+
+  # Urządzenie meta działa bez karty graficznej i pokazuje tensory pozostawione na procesorze.
+  def test_results_are_on_the_device_of_the_environment
+    each_kind do |create|
+      env = create.call
+      input = env.rand_action(env.reset)
+      env.to('meta')
+      [env.step_env(input), env.reset_env(nil)].each do |result|
+        result.each_leaf { |key, value| assert_equal 'meta', value.device.to_s, "#{env.class} #{key}" }
+      end
+    ensure
+      env&.close
+    end
+  end
+
+  def test_pictures_for_the_video_recorder
+    each_kind(render_mode: 'rgb_array', width: 24, height: 16) do |create|
+      recorder = RbTorchRLAI::Record::VideoRecorder.new(nil)
+      env = RbTorchRLAI::Envs::TransformedEnv.new(create.call, RbTorchRLAI::Envs::PixelRenderTransform.new, recorder)
+      RbTorchRLAI::Envs.check_env_specs(env, steps: 2)
+      assert_equal [3, 16, 24, 3], recorder.frames.sizes
+      assert_equal [*env.batch_size, 2, 16, 24, 3], env.rollout(2)[:next, :pixels].sizes
+    ensure
+      env&.close
+    end
+  rescue Gym::RenderingError => e
+    skip e.message
+  end
+
+  def test_pictures_need_render_mode
+    each_kind do |create|
+      env = create.call
+      error = assert_raises(ArgumentError) { env.render(nil) }
+      assert_match(/render_mode/, error.message)
+    ensure
+      env&.close
+    end
+  end
+
   def test_transitions
     env = Gym::Datasets::Recorder.new(Gym.make('FetchReach-v4', max_episode_steps: 3))
     2.times { |seed| env.reset(seed: seed) && 3.times { env.step([1.0, 0.0, 0.0, 0.0]) } }
@@ -138,6 +221,15 @@ class TorchRLTest < GymTest
   end
 
   private
+
+  # Podaje funkcje, które tworzą środowisko każdego rodzaju: jedno, wsad i wielu agentów.
+  def each_kind(**options)
+    yield -> { TorchRL.wrap(Gym.make('HalfCheetah-v5', **options), seed: 0) }
+    yield -> { TorchRL.wrap_vector(Gym.make_vec('HalfCheetah-v5', 2, autoreset: :disabled, **options), seed: 0) }
+    yield -> { TorchRL.wrap_multi_agent(Gym.make_multi_agent('HalfCheetah', '2x3', **options), seed: 0) }
+  end
+
+  def collector(env) = RbTorchRLAI::Collectors::Collector.new(env, frames_per_batch: 4)
 
   def check_relabeled(source, result)
     rewards = source.compute_reward(result[:next, :achieved_goal], result[:next, :desired_goal])

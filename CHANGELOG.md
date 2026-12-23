@@ -1,11 +1,25 @@
 # Zmiany
 
-## 1.0.1
+## 1.0.2
 
 - Sprawdzona zgodność z każdą wersją Ruby od 3.1 do 4.0: testy na Linuksie, Windows i z ROS 2, wszystkie przykłady oraz
   czysta instalacja.
 - `ruby -w` nie zgłasza już ostrzeżeń o zmianie definicji metod przy pierwszym kroku symulacji.
 - Przykład MAPPO uczy się na każdym procesorze. Wcześniej na części z nich nie osiągał celu, niezależnie od wersji Ruby.
+
+## 1.0.1
+
+Poprawki połączenia z rbtorchrl_ai (`require 'rbmujocogym_ai/torchrl'`). Działają z rbtorchrl_ai 1.0.0.
+
+- Środowiska z `wrap_vector` i `wrap_multi_agent` można wznowić z zapisanego uczenia: tak jak w `wrap` zaczynają nowe
+  epizody. Wcześniej pierwszy krok po wczytaniu zgłaszał `ResetNeededError`.
+- `PixelRenderTransform` i `VideoRecorder` działają ze wszystkimi trzema rodzajami środowisk, gdy `render_mode` to
+  `rgb_array` albo `rgbd_tuple`. Wcześniej zgłaszały `NotImplementedError`.
+- `wrap_vector(...).to('cuda')` i `wrap_multi_agent(...).to('cuda')` zwracają wszystkie wyniki na wybranym urządzeniu.
+  Sprawdzono to na urządzeniu `meta`, bez karty graficznej.
+- Nowe ziarno w `wrap_vector` nie przerywa trwających epizodów. Wcześniej po częściowym resecie obserwacje nie
+  zgadzały się ze stanem symulacji.
+- `with_batch_size`, z którego korzystają planery, zgłasza dla tych środowisk czytelny `NotImplementedError`.
 
 ## 1.0.0
 
