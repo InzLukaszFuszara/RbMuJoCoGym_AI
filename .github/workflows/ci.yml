@@ -8,12 +8,12 @@ on:
         description: Platforma
         type: choice
         default: all
-        options: [all, linux-x64, linux-arm64, ros2, minari, windows]
+        options: [all, linux-x64, linux-arm64, ros2, examples, minari, windows]
       ruby:
-        description: Ruby na Linuksie bez ROS 2
+        description: Ruby (zbiory D4RL zawsze 3.4)
         type: choice
         default: all
-        options: [all, '3.1', '3.3', '3.4', '4.0']
+        options: [all, '3.1', '3.2', '3.3', '3.4', '4.0']
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: ${{ fromJSON(inputs.platform == 'all' && '["x64", "arm64"]' || inputs.platform == 'linux-arm64' && '["arm64"]' || '["x64"]') }}
-        ruby: ${{ fromJSON(inputs.ruby == 'all' && '["3.1", "3.3", "3.4", "4.0"]' || format('["{0}"]', inputs.ruby)) }}
+        ruby: ${{ fromJSON(inputs.ruby == 'all' && '["3.1", "3.2", "3.3", "3.4", "4.0"]' || format('["{0}"]', inputs.ruby)) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/libraries
@@ -48,14 +48,26 @@ jobs:
           MUJOCO_GL=osmesa python3 -B -W ignore tools/gymnasium_robotics_images.py test/fixtures/images.json
           git diff --stat
       - run: xvfb-run -a bundle exec rake
-      - run: gem build rbmujocogym_ai.gemspec
+      # Zależności biorą się tu z gemspec, a nie z Gemfile.
+      - name: Gem w czystej instalacji
+        if: matrix.arch == 'x64'
+        run: |
+          gem build rbmujocogym_ai.gemspec
+          export GEM_HOME="$RUNNER_TEMP/gems" GEM_PATH="$RUNNER_TEMP/gems"
+          gem install --no-document ./rbmujocogym_ai-*.gem
+          cd "$RUNNER_TEMP"
+          ruby -W0 "$GITHUB_WORKSPACE/tools/check_install.rb"
 
   # Warstwa ROS 2 z prawdziwym ROS 2 Jazzy i gemem rbros2 zamiast emulatora.
   ros2:
-    name: ROS 2 Jazzy
+    name: ROS 2 Jazzy, Ruby ${{ matrix.ruby }}
     if: contains(fromJSON('["all", "ros2"]'), inputs.platform)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ${{ fromJSON(inputs.ruby == 'all' && '["3.1", "3.2", "3.3", "3.4", "4.0"]' || format('["{0}"]', inputs.ruby)) }}
     env:
       ROS2: '1'
       RBROS2_BACKEND: ros2
@@ -72,7 +84,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ros-jazzy-ros-base
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.4'
+          ruby-version: ${{ matrix.ruby }}
       - name: Gemy
         shell: bash
         run: |
@@ -90,6 +102,41 @@ jobs:
           source /opt/ros/jazzy/setup.bash
           bundle exec ruby -W0 -Ilib examples/ros2_env_node.rb
           bundle exec ruby -W0 -Ilib examples/ros2_realtime_camera.rb
+
+  # Uczenie we wszystkich przykładach. Przykłady ROS 2 używają emulatora, który wymaga Ruby 3.2; na 3.1 sprawdza je
+  # zadanie z prawdziwym ROS 2.
+  examples:
+    name: Przykłady, Ruby ${{ matrix.ruby }}
+    if: contains(fromJSON('["all", "examples"]'), inputs.platform)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ${{ fromJSON(inputs.ruby == 'all' && '["3.1", "3.2", "3.3", "3.4", "4.0"]' || format('["{0}"]', inputs.ruby)) }}
+    env:
+      RBROS2_BACKEND: emulator
+      MUJOCO_GL: osmesa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/libraries
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+      - name: Przykłady
+        shell: bash
+        run: |
+          failed=0
+          for example in examples/*.rb; do
+            if [[ '${{ matrix.ruby }}' == 3.1 && $example == examples/ros2_* ]]; then continue; fi
+            echo "== $example"
+            start=$SECONDS
+            bundle exec ruby -W0 -Ilib "$example" > output.txt 2>&1 || { failed=1; echo "BŁĄD"; tail -n 30 output.txt; }
+            tail -n 3 output.txt
+            echo "$((SECONDS - start)) s"
+          done
+          exit $failed
 
   # Prawdziwe zbiory D4RL z serwera Minari.
   minari:
@@ -127,10 +174,15 @@ jobs:
   # Ruby zbudowane przez MSVC, bo tylko takie obsługuje rbtorch_ai. Bez testów, które potrzebują HDF5 albo
   # OpenGL.
   windows:
-    name: Windows MSVC, Ruby 3.4
+    name: Windows MSVC, Ruby ${{ matrix.ruby }}
     if: contains(fromJSON('["all", "windows"]'), inputs.platform)
     runs-on: windows-2022
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Paczki Ruby MSVC mają pełne numery wersji, te same co w CI rbtorch_ai.
+        ruby: ${{ fromJSON(inputs.ruby == 'all' && '["3.1.7", "3.2.11", "3.3.14", "3.4.13", "4.0.10"]' || format('["{0}"]', fromJSON('{"3.1":"3.1.7","3.2":"3.2.11","3.3":"3.3.14","3.4":"3.4.13","4.0":"4.0.10"}')[inputs.ruby])) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -148,7 +200,7 @@ jobs:
         shell: pwsh
         run: |
           . .\rbtorch\tools\ci\msvc.ps1
-          .\rbtorch\tools\windows_dependencies.ps1 -Destination "$env:RUNNER_TEMP\sdk"
+          .\rbtorch\tools\windows_dependencies.ps1 -Destination "$env:RUNNER_TEMP\sdk" -RubyVersion '${{ matrix.ruby }}'
           Invoke-WebRequest https://download.qt.io/official_releases/jom/jom.zip -OutFile "$env:RUNNER_TEMP\jom.zip"
           Expand-Archive "$env:RUNNER_TEMP\jom.zip" "$env:RUNNER_TEMP\jom"
           $env:Path = "$env:RUNNER_TEMP\jom;$env:Path"
@@ -169,7 +221,9 @@ jobs:
           ruby -S gem install --no-document ffi:1.17.4 -- --enable-system-libffi
           ruby -rffi -e 'puts FFI::VERSION'
           $env:MAKE = 'jom'
-          ruby -S gem install --no-document minitest:5.27.0 rb_mujoco rbtorch_ai rbtorchrl_ai rbros2_emulator
+          ruby -S gem install --no-document minitest:5.27.0 rb_mujoco rbtorch_ai rbtorchrl_ai
+          # Emulator ROS 2 wymaga Ruby 3.2.
+          if ('${{ matrix.ruby }}' -notlike '3.1.*') { ruby -S gem install --no-document rbros2_emulator }
       # MuJoCo dla Windows zaokrągla kontakty inaczej niż dla Linuksa, więc wzorce tworzy tu oryginał w Pythonie.
       - name: Wzorce z oryginału
         shell: bash

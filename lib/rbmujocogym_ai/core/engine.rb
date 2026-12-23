@@ -20,6 +20,8 @@ module RbMuJoCoGymAI
       define_singleton_method(name) do |*values|
         address = MuJoCo::Library.open(:mujoco).find_function(symbol.to_s)
         function = FFI::Function.new(result, arguments, address)
+        # Alias na samą siebie wyłącza ostrzeżenie ruby -w o zmianie definicji.
+        singleton_class.alias_method(name, name)
         define_singleton_method(name) { |*rest| function.call(*rest) }
         function.call(*values)
       end

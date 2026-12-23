@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'open3'
 require 'test_helper'
 
 # Publiczne API: wspólny interfejs środowisk, check_env, model z tekstu i dokumentacja.
@@ -108,6 +109,23 @@ class ApiTest < GymTest
   def test_plain_env_does_not_render
     assert_nil Gym::Env.new.render_mode
     assert_raises(NotImplementedError) { Gym::Env.new.render }
+  end
+
+  # Ostrzeżenia, także o rzeczach usuwanych z Ruby, sprawdzane są tylko dla plików gema.
+  def test_ruby_reports_no_warnings
+    code = <<~RUBY
+      %w[rbmujocogym_ai rbmujocogym_ai/datasets].each { |file| require file }
+      env = RbMuJoCoGymAI.make('FetchReach-v4')
+      env.reset(seed: 0)
+      env.step([0.0] * 4)
+      env.close
+      RbMuJoCoGymAI.make_vec('PointMaze_UMaze-v3', 2, threads: 2).tap { |envs| envs.reset(seed: 0) }.close
+    RUBY
+    library = File.expand_path('../lib', __dir__)
+    output, status = Open3.capture2e(RbConfig.ruby, '-w', '-W:deprecated', '-I', library, '-e', code)
+
+    assert_predicate status, :success?, output
+    assert_empty output.scrub.lines.grep(/warn/i).grep(/#{Regexp.escape(library)}/)
   end
 
   def test_everything_public_is_documented

@@ -5,7 +5,7 @@
 require 'rbmujocogym_ai/torchrl'
 
 RL = RbTorchRLAI
-FRAMES = Integer(ARGV.fetch(0, 60_000))
+FRAMES = Integer(ARGV.fetch(0, 120_000))
 ENVS = 10
 STEPS = 200
 PER_BATCH = ENVS * STEPS
@@ -38,8 +38,9 @@ actor = RL::Modules::ProbabilisticActor.new(parameters, in_keys: [%i[agents loc]
                                                         distribution_options: { low: -1.0, high: 1.0 })
 critic = RL::Modules::TensorDictModule.new(network.call(1, true), in_keys: [%i[agents observation]],
                                                                   out_keys: [%i[agents state_value]])
-loss = RL::Objectives::MAPPOLoss.new(actor, critic, value_norm: RL::Modules::PopArtValueNorm.new(beta: 0.99))
-loss.make_value_estimator(gamma: 0.98, lmbda: 0.95)
+loss = RL::Objectives::MAPPOLoss.new(actor, critic, value_norm: RL::Modules::PopArtValueNorm.new(beta: 0.99),
+                                                    entropy_coeff: 0.0)
+loss.make_value_estimator(gamma: 0.95, lmbda: 0.95)
 buffer = RL::Data::ReplayBuffer.new(storage: RL::Data::LazyTensorStorage.new(PER_BATCH), batch_size: 250,
                                     sampler: RL::Data::SamplerWithoutReplacement.new)
 
@@ -63,4 +64,4 @@ after = evaluate.call
 
 puts format('Suma nagród w epizodzie: %<before>.0f przed uczeniem, %<after>.0f po uczeniu',
             before: before, after: after)
-abort 'Agenci nie nauczyli się biegać' if FRAMES >= 60_000 && after < before + 50
+abort 'Agenci nie nauczyli się biegać' if FRAMES >= 120_000 && after < before + 50

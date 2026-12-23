@@ -26,9 +26,12 @@ gem install rbmujocogym_ai
 
 | System | Stan |
 | --- | --- |
-| Ubuntu 24.04 x86_64 i ARM64 | wszystkie testy na Ruby 3.1, 3.3, 3.4 i 4.0 |
-| Windows x86_64, Ruby 3.4 z MSVC (`x64-mswin64`) | testy bez obrazu i zbiorów danych |
+| Ubuntu 24.04 x86_64 i ARM64 | wszystkie testy na Ruby 3.1, 3.2, 3.3, 3.4 i 4.0 |
+| Windows x86_64, Ruby 3.1–4.0 z MSVC (`x64-mswin64`) | testy bez obrazu i zbiorów danych |
 | macOS | nie działa, bo nie obsługuje go rbtorch_ai |
+
+Gem działa tak samo na każdej wersji Ruby od 3.1 do 4.0. Wyjątkiem jest `rbros2_emulator`, który wymaga Ruby 3.2. Na 3.1
+warstwa ROS 2 działa z prawdziwym ROS 2 i gemem rbros2 1.3.2.
 
 Do rysowania obrazu potrzebna jest jedna z bibliotek OpenGL: EGL, GLFW albo OSMesa. Okno na żywo wymaga GLFW i ekranu.
 Zbiory danych wymagają biblioteki HDF5 (`apt install libhdf5-dev` albo `brew install hdf5`).
@@ -314,14 +317,14 @@ filmed.close
 
 Stanu MuJoCo nie ma w zapisie uczenia, więc po wznowieniu trenera środowiska zaczynają nowe epizody.
 
-Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch, a na zbiorze Adroit na czterech). Inne ziarno daje inny wynik.
+Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch, a na zbiorze Adroit na czterech). Inne ziarno albo inny procesor daje trochę inny wynik.
 
 | Przykład | Metoda | Czas | Wynik |
 | --- | --- | --- | --- |
 | `ruby -Ilib examples/her_fetch_reach.rb` | SAC z HER (RbTorchRL_AI) | 72 s | osiągnięte cele: 0% przed uczeniem, 100% po 20 epizodach |
 | `ruby -Ilib examples/ppo_point_maze.rb` | PPO (RbTorchRL_AI) | 180 s | odległość od celu na końcu epizodu: 2,62 m przed uczeniem, 0,09 m po |
 | `ruby -Ilib examples/custom_env.rb` | PPO (RbTorchRL_AI) | 21 s | własne środowisko z samouczka: odległość wózka od celu 1,31 m przed uczeniem, 0,00 m po |
-| `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 157 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 57 po |
+| `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 251 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 179 po |
 | `ruby -Ilib examples/bc_from_pixels.rb` | naśladowanie nauczyciela, DAgger (RbTorchRL_AI) | 55 s | polityka widzi cel tylko na obrazie z kamery: 0% osiągniętych celów przed uczeniem, 100% po (20 prób) |
 | `ruby -Ilib examples/offline_adroit.rb` | klonowanie zachowania i IQL na gotowym zbiorze (RbTorchRL_AI) | 162 s | dłoń Adroit otwiera drzwi w 91% z 96 prób po IQL i w 58% po klonowaniu; w zbiorze udane jest 65% epizodów |
 | `ruby -Ilib examples/grpo_fetch_reach.rb` | SFT i GRPO (RbTransformersRL_AI) | 59 s | trzy polecenia modelu językowego przybliżają chwytak średnio o 1,8 cm, przed GRPO oddalały o 2,4 cm; wzorcowe polecenia dają 4,3 cm |
@@ -456,7 +459,7 @@ Od 1.0.0 numery wersji są zgodne z [SemVer](https://semver.org/lang/pl/):
 ```sh
 bundle install
 bundle exec rake          # testy i RuboCop
-bundle exec rake examples # wszystkie przykłady, około 12 minut
+bundle exec rake examples # wszystkie przykłady, około 14 minut
 bundle exec rake docs     # dokumentacja klas w tmp/docs
 ```
 
