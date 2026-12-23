@@ -75,9 +75,11 @@ class ApiTest < GymTest
     assert_invalid(/batch of n goals/, SingleGoal)
   end
 
-  # Po jednym środowisku z każdej klasy.
+  # Po jednym środowisku z każdej klasy gema, bez klas zarejestrowanych przez inne testy.
   def test_all_environments_share_the_interface
-    ids = Gym.env_ids.group_by { |id| Gym.spec(id).entry_point }.values.map(&:first)
+    classes = Gym.env_ids.group_by { |id| Gym.spec(id).entry_point }
+    ids = classes.select { |klass, _ids| klass.name.to_s.start_with?('RbMuJoCoGymAI::') }.values.map(&:first)
+    assert_operator ids.size, :>, 20
     ids.each do |id|
       with_env(id) do |env|
         assert Gym.check_env(env, steps: 3), id
