@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń Shadow Hand. Akcja to 20 położeń stawów w zakresie od -1 do 1.
     class HandEnv < RobotEnv
+      CAMERA = { distance: 0.5, azimuth: 55.0, elevation: -25.0, lookat: [1.0, 0.96, 0.14] }.freeze
       ACTIONS = 20
       # Te siłowniki poruszają dwoma stawami palca naraz.
       COUPLED_JOINTS = %w[FF MF RF LF].freeze

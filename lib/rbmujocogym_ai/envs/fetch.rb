@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Ramię Fetch z chwytakiem. Akcja to przesunięcie chwytaka (dx, dy, dz) i rozwarcie palców.
     class FetchEnv < RobotEnv
+      CAMERA = { distance: 2.5, azimuth: 132.0, elevation: -14.0, lookat: [1.3, 0.75, 0.55] }.freeze
       GRIP = 'robot0:grip'
       MOCAP = 'robot0:mocap'
       OBJECT = 'object0'
@@ -58,6 +59,11 @@ module RbMuJoCoGymAI
           data.mocap_pos.row(mocap).replace(Vec.add(simulation.row(simulation.xpos, body), displacement))
           data.mocap_quat.row(mocap).replace(Vec.add(simulation.row(simulation.xquat, body), GRIPPER_ROTATION))
         end
+      end
+
+      def prepare_image(data)
+        super
+        show_site(data, 'target0', goal)
       end
 
       def after_step

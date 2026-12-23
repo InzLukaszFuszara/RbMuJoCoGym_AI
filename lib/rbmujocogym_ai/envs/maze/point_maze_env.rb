@@ -24,6 +24,11 @@ module RbMuJoCoGymAI
         super(agent_path: RbMuJoCoGymAI.asset('point', 'point.xml'), maze_map: maze_map, scale: 1.0, height: 0.4,
               **options) { |path| PointEnv.new(model_path: path) }
       end
+
+      private
+
+      # Większy labirynt jest widoczny w całości z większej odległości.
+      def default_camera = { distance: maze.map.size > 8 ? 12.5 : 8.8 }
     end
   end
 end

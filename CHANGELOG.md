@@ -1,5 +1,17 @@
 # Zmiany
 
+## 0.7.0
+
+Niewydana na rubygems.org.
+
+- `render` w trybach `rgb_array`, `depth_array`, `rgbd_tuple` i `human` dla wszystkich środowisk, także wielu agentów.
+- Kamery takie jak w oryginale, kamery z modelu (`camera_id`, `camera_name`) i kamera podążająca za robotem.
+- Znaczniki celu w Fetch, Shadow Hand i labiryntach oraz kolory czujników dotyku.
+- `Wrappers::PixelObservation` i `TorchRL.wrap(env, from_pixels: true)`: obraz w obserwacji.
+- `Rendering.save_png`: zapis obrazu do pliku.
+- Przykład `examples/bc_from_pixels.rb`: uczenie z obrazu.
+- [VISUAL.md](VISUAL.md): zasady testów wizualnych okna, [KNOWLEDGE.md](KNOWLEDGE.md): cel i zasady projektu.
+
 ## 0.6.0
 
 Niewydana na rubygems.org.

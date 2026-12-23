@@ -35,6 +35,13 @@ module RbMuJoCoGymAI
         @palm = simulation.body_xpos('robot0:palm')
       end
 
+      def prepare_image(data)
+        super
+        { 'target' => goal, 'finger' => achieved_goal }.each do |name, points|
+          points.each_slice(3).with_index { |point, index| show_site(data, "#{name}#{index}", point) }
+        end
+      end
+
       def achieved_goal = FINGERTIPS.flat_map { |name| simulation.site_position(name) }
       def observation_values = simulation.robot_state.flatten + achieved_goal
 

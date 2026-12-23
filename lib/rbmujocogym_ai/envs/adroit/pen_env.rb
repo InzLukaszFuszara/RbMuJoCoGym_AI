@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń obraca długopis do zadanego ustawienia.
     class AdroitPenEnv < AdroitEnv
+      CAMERA = { distance: 1.0, azimuth: -45.0 }.freeze
       PEN = 'Object'
       CENTER = 'eps_ball'
 

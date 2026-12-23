@@ -18,6 +18,19 @@ class TorchRLTest < GymTest
     end
   end
 
+  def test_pixels
+    source = Gym.make('HalfCheetah-v5', render_mode: 'rgbd_tuple', width: 24, height: 16)
+    env = TorchRL.wrap(source, seed: 0, from_pixels: true)
+    episode = env.rollout(3)
+
+    assert_equal [3, 4, 16, 24], episode[:next, :pixels].sizes
+    assert_equal [3, 17], episode[:observation].sizes
+  rescue Gym::RenderingError => e
+    skip e.message
+  ensure
+    env&.close
+  end
+
   def test_kitchen_goals_have_symbol_keys
     env = TorchRL.wrap(Gym.make('FrankaKitchen-v1'), seed: 0)
     assert_equal [2], env.reset[:achieved_goal, :light_switch].sizes

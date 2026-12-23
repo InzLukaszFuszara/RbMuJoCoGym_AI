@@ -69,6 +69,9 @@ module RbMuJoCoGymAI
       def action_space(agent) = action_spaces.fetch(agent)
       def simulation = core.simulation
       def dt = core.dt
+
+      # Obraz robota; tryby i opcje są takie jak w środowisku jednego agenta.
+      def render(...) = single_agent_env.render(...)
       def close = single_agent_env.close
 
       # Składa akcje agentów w akcję całego robota.

@@ -6,6 +6,9 @@ module RbMuJoCoGymAI
     #
     # Cele są Hash z nazwą zadania i położeniem stawów przedmiotu. Nagrodą jest liczba zadań ukończonych w tym kroku.
     class KitchenEnv < GoalEnv
+      include Rendering::Renderable
+
+      CAMERA = { distance: 2.2, azimuth: 70.0, elevation: -35.0, lookat: [-0.2, 0.5, 2.0] }.freeze
       ELEMENTS = {
         'bottom burner' => [11, 12], 'top burner' => [15, 16], 'light switch' => [17, 18], 'slide cabinet' => [19],
         'hinge cabinet' => [20, 21], 'microwave' => [22], 'kettle' => [23, 24, 25, 26, 27, 28, 29]
@@ -71,7 +74,11 @@ module RbMuJoCoGymAI
 
       def dt = robot.dt
       def simulation = robot.simulation
-      def close = robot.close
+
+      def close
+        super
+        robot.close
+      end
 
       private
 

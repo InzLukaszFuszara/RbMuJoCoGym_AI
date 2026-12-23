@@ -4,6 +4,8 @@ module RbMuJoCoGymAI
   module Envs
     # Robot ma dojść do celu w labiryncie. Podklasa wybiera robota.
     class MazeEnv < GoalEnv
+      include Rendering::Renderable
+
       # Odległość od celu w metrach, przy której jest on osiągnięty.
       GOAL_RADIUS = 0.45
       REWARD_TYPES = %w[sparse dense].freeze
@@ -66,7 +68,11 @@ module RbMuJoCoGymAI
 
       def dt = agent.dt
       def simulation = agent.simulation
-      def close = agent.close
+
+      def close
+        super
+        agent.close
+      end
 
       private
 

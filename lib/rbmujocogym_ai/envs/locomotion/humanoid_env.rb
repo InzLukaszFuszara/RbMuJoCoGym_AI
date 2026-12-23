@@ -40,6 +40,8 @@ module RbMuJoCoGymAI
 
     # Człowiek idzie do przodu i nie może upaść. Odpowiednik Humanoid-v5.
     class HumanoidEnv < HumanoidBaseEnv
+      CAMERA = { distance: 4.0, lookat: [0.0, 0.0, 2.0], elevation: -20.0 }.freeze
+
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'humanoid.xml'), forward_reward_weight: 1.25,
                      contact_cost_weight: 5e-7, healthy_reward: 5.0, terminate_when_unhealthy: true,
                      healthy_z_range: (1.0..2.0), **options)
@@ -74,6 +76,8 @@ module RbMuJoCoGymAI
 
     # Leżący człowiek ma wstać. Odpowiednik HumanoidStandup-v5.
     class HumanoidStandupEnv < HumanoidBaseEnv
+      CAMERA = { distance: 4.0, lookat: [0.0, 0.0, 0.8925], elevation: -20.0 }.freeze
+
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'humanoidstandup.xml'), uph_cost_weight: 1.0,
                      impact_cost_weight: 5e-7, **options)
         @uph_cost_weight = uph_cost_weight

@@ -4,6 +4,8 @@ module RbMuJoCoGymAI
   module Envs
     # Dwa gepardy połączone sprężystym ścięgnem. Nagrodą jest średnia ich nagród.
     class CoupledHalfCheetahEnv < LocomotionEnv
+      CAMERA = { distance: 4.0 }.freeze
+
       # Elementy jakobianu ścięgna dla przesunięć obu tułowi.
       TENDON_JACOBIAN = [0, 1, 9, 10].freeze
       CTRL_COST = 0.1

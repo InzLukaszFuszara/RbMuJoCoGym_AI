@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń podnosi młotek i wbija gwóźdź w deskę.
     class AdroitHammerEnv < AdroitEnv
+      CAMERA = { distance: 2.0, azimuth: 45.0 }.freeze
       HAMMER = 'Object'
       HEAD = 'tool'
       NAIL = 'S_target'
