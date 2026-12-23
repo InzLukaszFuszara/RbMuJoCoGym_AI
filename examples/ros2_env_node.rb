@@ -14,6 +14,7 @@ client = RbROS2::Node.new('controller')
 actions = client.create_publisher(ARRAY, '/rbmujocogym/action', 10)
 
 goal = position = nil
+connected = started = false
 steps = 0
 subscriptions = [
   client.create_subscription(ARRAY, '/rbmujocogym/desired_goal', 10) { |message| goal = message.data.to_a },
@@ -21,6 +22,9 @@ subscriptions = [
 ]
 # Regulator proporcjonalny: przesuwa chwytak w stronę celu po każdej obserwacji.
 subscriptions << client.create_subscription(ARRAY, '/rbmujocogym/observation', 10) do
+  connected = true
+  next unless started
+
   steps += 1
   offset = goal.zip(position).map { |target, current| (GAIN * (target - current)).clamp(-1.0, 1.0) }
   actions.publish(actions.message_type.new(data: [*offset, 0.0])) if steps <= STEPS
@@ -28,8 +32,18 @@ end
 
 executor = RbROS2::Executors::SingleThreadedExecutor.new
 [server.node, client].each { |node| executor.add_node(node) }
-server.reset
 deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 60
+# W ROS 2 tematy łączą się w tle, a wcześniejsze wiadomości przepadają. Regulator rusza, gdy dotarły już wszystkie trzy.
+until goal && position && connected
+  abort 'Brak wiadomości ze środowiska' if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+  server.reset
+  5.times do
+    sleep 0.02
+    executor.spin_some
+  end
+end
+started = true
+server.reset
 executor.spin_some while steps <= STEPS && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
 
 distance = Math.sqrt(goal.zip(position).sum { |target, current| (target - current)**2 })

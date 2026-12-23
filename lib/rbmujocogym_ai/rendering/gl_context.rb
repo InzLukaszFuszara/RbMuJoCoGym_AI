@@ -34,6 +34,24 @@ module RbMuJoCoGymAI
         raise RenderingError, "Library #{names.first} is not installed"
       end
 
+      class << self
+        # Czy MuJoCo w tym procesie wczytało funkcje OpenGL z OSMesa; nil przed pierwszym obrazem.
+        attr_accessor :software
+      end
+
+      # MuJoCo wczytuje funkcje OpenGL raz na proces i samo czyta MUJOCO_GL, aby wybrać między OSMesa a sterownikiem.
+      # Zły wybór kończy cały program, dlatego zmienna musi zgadzać się z kontekstem, a mieszanie jest błędem.
+      def claim
+        if GLContext.software.nil?
+          GLContext.software = software?
+          ENV['MUJOCO_GL'] = software? ? 'osmesa' : 'glfw' if software? != (ENV.fetch('MUJOCO_GL', nil) == 'osmesa')
+        elsif GLContext.software != software?
+          close
+          raise RenderingError, 'OSMesa cannot be used with EGL, GLFW or a window in the same process'
+        end
+      end
+
+      def software? = false
       def make_current = raise(NotImplementedError, "#{self.class}#make_current")
       def close = raise(NotImplementedError, "#{self.class}#close")
     end

@@ -1,23 +1,23 @@
 # frozen_string_literal: true
 
+require 'open3'
+require 'rbconfig'
 require 'tmpdir'
 
 require_relative 'test_helper'
 
-# Obrazy rysowane w pamięci. Wzorce powstały z OSMesa, więc testy też z niej korzystają.
+# Obrazy rysowane w pamięci przez OSMesa.
 class RenderingTest < GymTest
   Rendering = Gym::Rendering
   IMAGES = JSON.parse(File.read(File.join(__dir__, 'fixtures', 'images.json')))
 
   def setup
-    @backend = ENV.fetch('MUJOCO_GL', nil)
-    ENV['MUJOCO_GL'] = 'osmesa'
     Rendering::GLContext.create(8, 8).close
   rescue Gym::RenderingError => e
     skip e.message
   end
 
-  def teardown = ENV['MUJOCO_GL'] = @backend
+  def teardown = ENV['MUJOCO_GL'] = 'osmesa'
 
   # Średnie z kwadratów, takie jak we wzorcu.
   def blocks(image)
@@ -31,10 +31,11 @@ class RenderingTest < GymTest
       with_env(expected['id'], render_mode: expected['mode']) do |env|
         env.reset(seed: IMAGES['seed'])
         IMAGES['steps'].times { |step| env.step(Reference.action(step, env.action_space.low.size)) }
-        # Inna wersja Mesa może zaokrąglać kolory inaczej.
-        tolerance = expected['mode'] == 'rgb_array' ? 1.0 : 1e-3
+        pairs = floats(blocks(env.render)).zip(floats(expected['blocks']))
+        difference = pairs.map { |actual, original| (actual - original).abs }.max
 
-        assert_close expected['blocks'], blocks(env.render), nil, tolerance: tolerance
+        # Inna wersja Mesa może zaokrąglać kolory inaczej. Na ARM64 różnice są większe, więc CI ma tam własne wzorce.
+        assert_operator difference, :<=, expected['mode'] == 'rgb_array' ? 1.0 : 1e-3
       end
     end
   end
@@ -207,22 +208,85 @@ class RenderingTest < GymTest
   end
 end
 
-# Okno na ekranie. Obsługę myszą i klawiaturą sprawdza tools/visual_window.rb według VISUAL.md.
-class WindowTest < GymTest
-  def setup
-    Gym::Rendering::GLFWContext.new(8, 8).close
+# Każdy przypadek działa w osobnym procesie, bo proces może używać albo OSMesa, albo EGL i GLFW.
+class BackendTest < GymTest
+  PRELUDE = <<~RUBY
+    require 'rbmujocogym_ai'
+    Gym = RbMuJoCoGymAI
+
+    def image
+      env = Gym.make('Reacher-v5', render_mode: 'rgb_array', width: 32, height: 32)
+      env.reset(seed: 0)
+      env.render.sizes
+    ensure
+      env&.close
+    end
+
+    def window
+      env = Gym.make('HalfCheetah-v5', render_mode: 'human', width: 100, height: 80, max_episode_steps: false)
+      env.reset(seed: 0)
+      start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      10.times { env.step([0.1] * 6) }
+      raise 'too fast' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - start < 9 * env.dt
+      raise 'an image in the human mode' unless env.render.nil?
+    ensure
+      2.times { env&.close }
+    end
+  RUBY
+
+  # Obsługę okna myszą i klawiaturą sprawdza tools/visual_window.rb według VISUAL.md.
+  def test_window_draws_every_step_at_the_speed_of_the_simulation
+    need 'glfw'
+
+    assert_runs 'window'
+  end
+
+  def test_window_and_images_in_one_process
+    need 'glfw'
+
+    assert_runs 'image; window; image'
+  end
+
+  def test_window_when_the_variable_selects_osmesa
+    need 'glfw'
+
+    assert_runs 'window; image', 'MUJOCO_GL' => 'osmesa'
+  end
+
+  def test_osmesa_is_found_without_the_variable
+    need 'osmesa'
+
+    assert_runs 'image', 'MUJOCO_EGL_DEVICE_ID' => '99', 'DISPLAY' => nil, 'WAYLAND_DISPLAY' => nil
+  end
+
+  def test_mixing_osmesa_with_a_window_is_an_error
+    need 'osmesa'
+    need 'glfw'
+
+    assert_runs <<~RUBY, 'MUJOCO_GL' => 'osmesa'
+      image
+      begin
+        window
+      rescue Gym::RenderingError
+        image
+        exit
+      end
+      raise 'no error'
+    RUBY
+  end
+
+  private
+
+  def need(backend)
+    Gym::Rendering::GLContext.create(8, 8, backend: backend).close
   rescue Gym::RenderingError => e
     skip e.message
   end
 
-  def test_window_draws_every_step_at_the_speed_of_the_simulation
-    env = Gym.make('HalfCheetah-v5', render_mode: 'human', width: 100, height: 80, max_episode_steps: false)
-    env.reset(seed: 0)
-    start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    10.times { env.step([0.1] * 6) }
+  def assert_runs(code, environment = {})
+    command = [RbConfig.ruby, '-W0', *$LOAD_PATH.map { |path| "-I#{path}" }, '-e', PRELUDE + code]
+    output, status = Open3.capture2e({ 'MUJOCO_GL' => nil }.merge(environment), *command)
 
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - start, :>=, 9 * env.dt
-    assert_nil env.render
-    2.times { env.close }
+    assert_predicate status, :success?, output
   end
 end

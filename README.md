@@ -22,8 +22,14 @@ Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytoriu
 
 ```sh
 gem build rbmujocogym_ai.gemspec
-gem install rbmujocogym_ai-0.8.0.gem
+gem install rbmujocogym_ai-0.9.0.gem
 ```
+
+| System | Stan |
+| --- | --- |
+| Ubuntu 24.04 x86_64 i ARM64 | wszystkie testy na Ruby 3.1, 3.3, 3.4 i 4.0 |
+| Windows x86_64, Ruby 3.4 z MSVC (`x64-mswin64`) | testy bez obrazu i zbiorów danych |
+| macOS | nie działa, bo nie obsługuje go rbtorch_ai |
 
 Do rysowania obrazu potrzebna jest jedna z bibliotek OpenGL: EGL, GLFW albo OSMesa. Okno na żywo wymaga GLFW i ekranu.
 Zbiory danych wymagają biblioteki HDF5 (`apt install libhdf5-dev` albo `brew install hdf5`).
@@ -194,7 +200,11 @@ Bez `directory:` zbiór trafia do katalogu Minari (`~/.minari/datasets` albo `MI
 `dataset.make_env(id: 'AdroitHandDoor-v2')`; przebiegi mogą się wtedy różnić.
 
 - Zbiory zapisane w Pythonie dla Adroit, labiryntu i kuchni odtwarzają się w gemie z różnicą poniżej 1e-9, a zbiory
-  zapisane przez gem wczytuje Minari 0.6.0 (`tools/check_minari.py`). Prawdziwych zbiorów D4RL jeszcze nie sprawdzono.
+  zapisane przez gem wczytuje Minari 0.6.0 (`tools/check_minari.py`). Sprawdzono też prawdziwe zbiory
+  D4RL, po pięć epizodów: `door`, `pen`, `hammer` i `relocate/human-v2`, `pointmaze/umaze-v2` oraz `kitchen/complete-v2`.
+  Gem odtwarza je tak samo jak oryginał z MuJoCo 4.2.0. Obaj odbiegają od zapisu, bo zbiory powstały w starszych wersjach:
+  dokładnie powtarza się tylko pierwszy epizod labiryntu, a np. w `pen` przebieg szybko staje się inny. Do uczenia offline
+  to nie przeszkadza, bo korzysta ono z zapisu. Porównanie robią `tools/replay_dataset.rb` i `tools/replay_dataset.py`.
 - Akcje są zapisywane w typie przestrzeni akcji, zwykle `float32`. Akcja podana dokładniej odtwarza się z małą różnicą.
 - `info` z `reset` nie ma niektórych wpisów, np. `success` w Adroit. W zbiorze jest wtedy na początku `false` albo NaN.
 - W zapisanych zbiorach nie ma klasy środowiska z Pythona, więc zamiast `recover_environment` użyj w Pythonie
@@ -229,12 +239,13 @@ zamyka okno. Środowisko działa potem dalej, już bez obrazu.
 jest rysowany na kopii stanu, więc obraz nie zmienia przebiegu symulacji.
 
 Zmienna `MUJOCO_GL` wybiera bibliotekę: `egl`, `glfw` albo `osmesa` (rysowanie na procesorze). Bez niej gem bierze pierwszą,
-która działa. Wszystkie wywołania `render` jednego środowiska muszą pochodzić z jednego wątku, a zasoby zwalnia `close`.
+która działa. Program może używać albo OSMesa, albo EGL, GLFW i okna, a ich połączenie w jednym procesie zgłasza
+`RenderingError`. Wszystkie wywołania `render` jednego środowiska muszą pochodzić z jednego wątku, a zasoby zwalnia `close`.
 
 ## Uczenie z RbTorchRL_AI
 
 `RbMuJoCoGymAI::TorchRL.wrap` zamienia środowisko na `EnvBase` z gema
-[rbtorchrl_ai](https://github.com/InzLukaszFuszara/RbTorchRL_AI). `Hindsight` dopisuje do epizodu kopie z celami, które
+[rbtorchrl_ai](https://rubygems.org/gems/rbtorchrl_ai). `Hindsight` dopisuje do epizodu kopie z celami, które
 zostały naprawdę osiągnięte (HER). Gem nie instaluje rbtorchrl_ai, więc dodaj go do swojego `Gemfile`.
 
 ```ruby
@@ -299,8 +310,8 @@ Przykład Adroit sam zbiera dane: szuka ruchu otwierającego drzwi metodą CEM i
 (`SEED`) zależy, ile to trwa. Zamiast tego przyjmuje też zbiór Minari:
 `ruby -Ilib examples/offline_adroit.rb 4000 D4RL/door/human-v2 AdroitHandDoor-v2`.
 
-Przykład GRPO korzysta z gema [rbtransformersrl_ai](https://rubygems.org/gems/rbtransformersrl_ai). Gema rbtorchrl_ai
-nie ma jeszcze na rubygems.org, więc `Gemfile` pobiera go z repozytorium.
+Przykład GRPO korzysta z gema [rbtransformersrl_ai](https://rubygems.org/gems/rbtransformersrl_ai), a pozostałe
+z [rbtorchrl_ai](https://rubygems.org/gems/rbtorchrl_ai).
 
 ## ROS 2 (opcjonalnie)
 
@@ -324,26 +335,54 @@ RbROS2.spin(server.node)
 | `~/terminated`, `~/truncated`, `~/success` | `std_msgs/msg/Bool` | koniec epizodu, limit kroków, sukces |
 | `joint_states` | `sensor_msgs/msg/JointState` | położenia i prędkości stawów |
 | `~/reset` | usługa `std_srvs/srv/Trigger` | nowy epizod |
+| `/clock` | `rosgraph_msgs/msg/Clock` | czas symulacji, z opcją `clock: true` |
+| `~/camera/image_raw` | `sensor_msgs/msg/Image` | kolory `rgb8`, z opcją `camera_every:` |
+| `~/camera/depth/image_raw` | `sensor_msgs/msg/Image` | odległość w metrach `32FC1`, w trybach `depth_array` i `rgbd_tuple` |
+| `~/camera/camera_info` | `sensor_msgs/msg/CameraInfo` | ogniskowa i środek obrazu |
 
-Przykład regulatora w osobnym węźle: `RBROS2_BACKEND=emulator ruby -Ilib examples/ros2_env_node.rb`. Warstwę sprawdzono
-tylko na emulatorze, a nie na prawdziwym ROS 2.
+Opcje węzła:
+
+```rb
+env = RbMuJoCoGymAI.make('FetchReach-v4', render_mode: 'rgb_array', width: 320, height: 240)
+server = RbMuJoCoGymAI::Ros2::EnvNode.new(env, clock: true, camera_every: 5, realtime: 1.0)
+```
+
+- `clock: true` publikuje czas symulacji i wstawia go do nagłówków. Czas nie cofa się po `reset`. Inne węzły korzystają
+  z niego po ustawieniu parametru `use_sim_time`.
+- `camera_every: 5` wysyła obraz co piąty krok, w trybie `render_mode` podanym w `make`.
+- `realtime: 1.0` wykonuje kroki w tempie zegara, a wiadomość w `~/action` tylko zmienia akcję. Działa ona do następnej
+  wiadomości, a po `reset` jest zerowa. Gdy komputer nie nadąża, kroki nie są nadrabiane. Timer używa zegara węzła, więc
+  z `use_sim_time` w `node_options:` może go napędzać `/clock` z innego programu. Razem z `clock: true` tempo wyznacza
+  zegar systemowy.
+
+Przykłady z regulatorem w osobnym węźle: `RBROS2_BACKEND=emulator ruby -Ilib examples/ros2_env_node.rb` oraz
+`examples/ros2_realtime_camera.rb`, który działa w czasie rzeczywistym i zapisuje obrazy z tematu kamery. Oba działają też
+z prawdziwym ROS 2 Jazzy i gemem rbros2 1.3.4, tak samo jak testy węzła (`RBROS2_BACKEND=ros2`).
+
+W programie wywołaj `RbROS2.init` raz. Ponowne wywołanie po `shutdown`, gdy istnieją jeszcze stare węzły, kończy proces
+awarią w rbros2.
 
 ## Zgodność z Gymnasium-Robotics
 
 Plik `test/fixtures/gymnasium_robotics.json` zawiera wyniki oryginału 1.4.3 z MuJoCo 4.2.0. Testy porównują z nimi
 41 środowisk (reset, 25 kroków z nagrodami i drugi reset) oraz 17 podziałów robotów między agentów. Różnice są mniejsze niż 1e-8, a dla jajka w dłoni niż 1e-3,
-bo kontakty wzmacniają błędy zaokrągleń. Losowanie odtwarza generator NumPy. Plik tworzy
+bo kontakty wzmacniają błędy zaokrągleń. MuJoCo
+dla Windows zaokrągla kontakty inaczej, więc CI porównuje tam gem z oryginałem uruchomionym na Windows. Losowanie odtwarza generator NumPy. Plik tworzy
 `tools/gymnasium_robotics_reference.py`.
 
 Obrazy też są zgodne: przy rysowaniu przez OSMesa 20 z 22 sprawdzonych środowisk różni się od oryginału najwyżej
 pojedynczymi jednostkami koloru. W `AdroitHandDoor-v2` różni się 170 pikseli na nakładających się powierzchniach drzwi, a w
 `InvertedDoublePendulum-v5` kamera jest bliżej. Pomniejszone wzorce do testów tworzy `tools/gymnasium_robotics_images.py`.
+Na ARM64 Mesa rysuje niektóre sceny trochę inaczej, więc CI porównuje tam obrazy z oryginałem uruchomionym na tej samej
+maszynie.
 
 Celowe różnice:
 
 - `info[:is_success]` i `info[:success]` to `true` albo `false`, bo w Ruby liczba 0.0 jest prawdą.
 - Krok po końcu epizodu zgłasza `ResetNeededError`.
 - W dłoni działają `relative_control` oraz stały cel obrotu, które w oryginale są uszkodzone.
+- Nagrody `HandManipulatePen` liczone dla wielu celów naraz są takie jak w repozytorium oryginału. Wydanie 1.4.3 z PyPI
+  pomija w nich obrót długopisu wokół własnej osi tylko w jednym wierszu.
 - Zapisany stan Adroit przyjmują `env_state=` i `reset(options: { initial_state: ... })`.
 - Lista zadań kuchni zachowuje podaną kolejność.
 - Kamera `InvertedDoublePendulum-v5` ma ustawienia, które oryginał zapisuje, ale ich nie używa.

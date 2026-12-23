@@ -1,0 +1,27 @@
+name: Biblioteki na Linuksie
+description: Pobiera LibTorch i MuJoCo dla procesora maszyny, ustawia ich zmienne i instaluje OpenGL, Xvfb oraz HDF5
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - name: LibTorch
+      shell: bash
+      run: |
+        curl -fsSLO https://raw.githubusercontent.com/InzLukaszFuszara/RbTorch_AI/main/tools/libtorch_fetch.py
+        python3 -B libtorch_fetch.py "$LIBTORCH_VERSION" "$HOME/libtorch"
+        rm libtorch_fetch.py
+        echo "LIBTORCH=$HOME/libtorch/libtorch-$LIBTORCH_VERSION-cpu" >> "$GITHUB_ENV"
+        echo "MAKEFLAGS=-j4" >> "$GITHUB_ENV"
+    - name: MuJoCo
+      shell: bash
+      run: |
+        python3 -m pip download "mujoco-core==$MUJOCO_VERSION" --no-deps --only-binary=:all: \
+          --platform "manylinux_2_28_$(uname -m)" --python-version 313 -d "$HOME/mujoco/wheels"
+        unzip -qo "$HOME"/mujoco/wheels/*.whl -d "$HOME/mujoco"
+        echo "MUJOCO_LIB=$HOME/mujoco/mujoco/libmujoco.so.$MUJOCO_VERSION" >> "$GITHUB_ENV"
+    - name: OpenGL, ekran wirtualny i HDF5
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y libosmesa6 libegl1 libglfw3 xvfb libhdf5-dev

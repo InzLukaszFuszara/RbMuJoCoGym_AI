@@ -36,4 +36,6 @@ module RbMuJoCoGymAI
   Ros2.load_backend
 end
 
+require_relative 'ros2/sim_clock'
+require_relative 'ros2/camera'
 require_relative 'ros2/env_node'
