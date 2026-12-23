@@ -1,7 +1,19 @@
 name: CI
 
 # Uruchamiane tylko ręcznie: Actions > CI > Run workflow.
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platforma
+        type: choice
+        default: all
+        options: [all, linux-x64, linux-arm64, ros2, windows]
+      ruby:
+        description: Ruby na Linuksie bez ROS 2
+        type: choice
+        default: all
+        options: [all, '3.1', '3.3', '3.4', '4.0']
 
 permissions:
   contents: read
@@ -11,36 +23,106 @@ env:
   MUJOCO_VERSION: 4.2.0
 
 jobs:
-  test:
-    runs-on: ubuntu-24.04
+  linux:
+    name: Ubuntu 24.04 ${{ matrix.arch }}, Ruby ${{ matrix.ruby }}
+    if: contains(fromJSON('["all", "linux-x64", "linux-arm64"]'), inputs.platform)
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.1', '3.3', '3.4', '4.0']
+        arch: ${{ fromJSON(inputs.platform == 'all' && '["x64", "arm64"]' || inputs.platform == 'linux-arm64' && '["arm64"]' || '["x64"]') }}
+        ruby: ${{ fromJSON(inputs.ruby == 'all' && '["3.1", "3.3", "3.4", "4.0"]' || format('["{0}"]', inputs.ruby)) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: LibTorch
-        run: |
-          curl -fsSLO https://raw.githubusercontent.com/InzLukaszFuszara/RbTorch_AI/main/tools/libtorch_fetch.py
-          python3 -B libtorch_fetch.py "$LIBTORCH_VERSION" "$HOME/libtorch"
-          rm libtorch_fetch.py
-          echo "LIBTORCH=$HOME/libtorch/libtorch-$LIBTORCH_VERSION-cpu" >> "$GITHUB_ENV"
-          echo "MAKEFLAGS=-j4" >> "$GITHUB_ENV"
-      - name: MuJoCo
-        run: |
-          python3 -m pip download "mujoco-core==$MUJOCO_VERSION" --no-deps --only-binary=:all: \
-            --platform manylinux_2_28_x86_64 --python-version 313 -d "$HOME/mujoco/wheels"
-          unzip -qo "$HOME"/mujoco/wheels/*.whl -d "$HOME/mujoco"
-          echo "MUJOCO_LIB=$HOME/mujoco/mujoco/libmujoco.so.$MUJOCO_VERSION" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/libraries
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: OpenGL, ekran wirtualny i HDF5
-        run: sudo apt-get update && sudo apt-get install -y libosmesa6 libegl1 libglfw3 xvfb libhdf5-dev
       - run: xvfb-run -a bundle exec rake
       - run: gem build rbmujocogym_ai.gemspec
+
+  # Warstwa ROS 2 z prawdziwym ROS 2 Jazzy i gemem rbros2 zamiast emulatora.
+  ros2:
+    name: ROS 2 Jazzy
+    if: contains(fromJSON('["all", "ros2"]'), inputs.platform)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ROS2: '1'
+      RBROS2_BACKEND: ros2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/libraries
+      - name: ROS 2 Jazzy
+        run: |
+          sudo curl -fsSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+            -o /usr/share/keyrings/ros-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu noble main" \
+            | sudo tee /etc/apt/sources.list.d/ros2.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ros-jazzy-ros-base
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+      - name: Gemy
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          bundle install --jobs 4
+      - name: Testy węzła
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          bundle exec ruby -W0 -Ilib -Itest test/ros2_test.rb -v
+      - name: Przykłady
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          bundle exec ruby -W0 -Ilib examples/ros2_env_node.rb
+          bundle exec ruby -W0 -Ilib examples/ros2_realtime_camera.rb
+
+  # Ruby zbudowane przez MSVC, bo tylko takie obsługuje rbtorch_ai. Bez testów, które potrzebują rbtorchrl_ai, HDF5
+  # albo OpenGL.
+  windows:
+    name: Windows MSVC, Ruby 3.4
+    if: contains(fromJSON('["all", "windows"]'), inputs.platform)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: InzLukaszFuszara/RbTorch_AI
+          path: rbtorch
+      - name: MuJoCo
+        shell: bash
+        run: |
+          python -m pip download "mujoco-core==$MUJOCO_VERSION" --no-deps --only-binary=:all: \
+            --platform win_amd64 --python-version 313 -d mujoco/wheels
+          unzip -qo mujoco/wheels/*.whl -d mujoco
+          echo "MUJOCO_LIB=$(cygpath -m "$PWD/mujoco/mujoco/mujoco.dll")" >> "$GITHUB_ENV"
+      - name: Ruby, LibTorch i gemy
+        shell: pwsh
+        run: |
+          . .\rbtorch\tools\ci\msvc.ps1
+          .\rbtorch\tools\windows_dependencies.ps1 -Destination "$env:RUNNER_TEMP\sdk"
+          Invoke-WebRequest https://download.qt.io/official_releases/jom/jom.zip -OutFile "$env:RUNNER_TEMP\jom.zip"
+          Expand-Archive "$env:RUNNER_TEMP\jom.zip" "$env:RUNNER_TEMP\jom"
+          $env:Path = "$env:RUNNER_TEMP\jom;$env:Path"
+          Add-Content $env:GITHUB_PATH (Split-Path (Get-Command ruby).Source)
+          Add-Content $env:GITHUB_ENV "LIBTORCH=$env:LIBTORCH"
+          $env:MAKE = 'jom'
+          # Równoległe cl.exe nie mogą pisać do jednego pliku PDB.
+          $env:_CL_ = '/Z7'
+          # Paczki Ruby MSVC nie mają certyfikatów CA.
+          $env:SSL_CERT_FILE = (Get-Item 'C:\Program Files\Git\*\etc\ssl\cert.pem')[0].FullName
+          ruby -v
+          ruby -S gem install --no-document ffi:1.17.4 minitest:5.27.0 rb_mujoco rbtorch_ai rbros2_emulator
+      - name: Testy
+        shell: pwsh
+        run: |
+          $tests = 'core', 'engine', 'envs', 'multi_agent', 'random', 'reference', 'ros2', 'rotations', 'spaces', 'vector'
+          $files = ($tests | ForEach-Object { "require './test/${_}_test'" }) -join '; '
+          ruby -W0 -Ilib -Itest -e $files

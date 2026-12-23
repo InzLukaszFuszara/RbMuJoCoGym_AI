@@ -10,7 +10,8 @@ module RbMuJoCoGymAI
     # * ~/achieved_goal i ~/desired_goal (std_msgs/msg/Float64MultiArray) – tylko w środowiskach z celem,
     # * ~/observation (std_msgs/msg/Float64MultiArray) – zawsze na końcu, więc oznacza komplet danych kroku.
     #
-    # Usługa ~/reset (std_srvs/srv/Trigger) zaczyna nowy epizod.
+    # Usługa ~/reset (std_srvs/srv/Trigger) zaczyna nowy epizod. Opcje dodają czas symulacji w /clock (SimClock),
+    # obraz (Camera) i kroki w czasie rzeczywistym.
     #
     #   RbROS2.init
     #   node = RbMuJoCoGymAI::Ros2::EnvNode.new(RbMuJoCoGymAI.make('FetchReach-v4'))
@@ -26,16 +27,24 @@ module RbMuJoCoGymAI
       attr_reader :node, :env
 
       # auto_reset: nowy epizod zaczyna się sam po zakończeniu poprzedniego.
-      def initialize(env, name: 'rbmujocogym', namespace: '', seed: nil, auto_reset: true)
+      # clock: publikuje czas symulacji w /clock i używa go w nagłówkach wiadomości.
+      # camera_every: co ile kroków publikować obraz; nil wyłącza obraz. Wymaga render_mode w make.
+      # realtime: tempo symulacji względem zegara, np. 1.0 albo 0.5. Kroki wykonuje wtedy timer, a ~/action tylko
+      # zmienia akcję, która działa do nadejścia następnej. Po reset jest zerowa. Bez tej opcji krok wykonuje
+      # każda wiadomość.
+      # node_options: RbROS2::NodeOptions, np. z parametrem use_sim_time, żeby timer słuchał /clock z innego programu.
+      def initialize(env, name: 'rbmujocogym', namespace: '', seed: nil, auto_reset: true, clock: false,
+                     camera_every: nil, realtime: nil, node_options: nil)
+        check_options(camera_every, realtime)
         @env = env
         @auto_reset = auto_reset
-        @node = ::RbROS2::Node.new(name, namespace)
+        @node = ::RbROS2::Node.new(name, namespace, options: node_options)
         @joints = joints
+        @clock = SimClock.new(node, step: env.dt) if clock
+        @camera = Camera.new(node, env) if camera_every
+        @camera_every = camera_every
         create_publishers
-        @subscription = node.create_subscription(ARRAY, '~/action', 10) { |message| step(message.data.to_a) }
-        @service = node.create_service('std_srvs/srv/Trigger', '~/reset') do |_request, response|
-          answer_reset(response)
-        end
+        create_inputs(realtime)
         reset(seed: seed)
       end
 
@@ -43,6 +52,8 @@ module RbMuJoCoGymAI
       def reset(seed: nil)
         observation, = env.reset(seed: seed)
         @finished = false
+        @steps = 0
+        @action = [0.0] * env.action_space.low.size
         publish_state(observation)
       end
 
@@ -52,6 +63,8 @@ module RbMuJoCoGymAI
         return node.logger.error("Rejected action: #{action.inspect}") unless valid?(action)
 
         observation, reward, terminated, truncated, info = env.step(action)
+        @steps += 1
+        @clock&.advance
         success = info[:is_success] || info[:success] || false
         { reward: reward, terminated: terminated, truncated: truncated, success: success }
           .each { |topic, value| publish(topic, data: value) }
@@ -61,6 +74,39 @@ module RbMuJoCoGymAI
       end
 
       private
+
+      def check_options(camera_every, realtime)
+        unless camera_every.nil? || (camera_every.is_a?(Integer) && camera_every.positive?)
+          raise ArgumentError, "camera_every must be a positive integer, got #{camera_every.inspect}"
+        end
+        return if realtime.nil? || (realtime.is_a?(Numeric) && realtime.positive?)
+
+        raise ArgumentError, "realtime must be a positive number, got #{realtime.inspect}"
+      end
+
+      def create_inputs(realtime)
+        receive = realtime ? method(:hold) : method(:step)
+        @subscription = node.create_subscription(ARRAY, '~/action', 10) { |message| receive.call(message.data.to_a) }
+        @service = node.create_service('std_srvs/srv/Trigger', '~/reset') do |_request, response|
+          answer_reset(response)
+        end
+        @timer = create_timer(::RbROS2::Duration.from_seconds(env.dt / realtime)) if realtime
+      end
+
+      # Timer działa na zegarze węzła. Gdy węzeł sam publikuje /clock, zegar czekałby na własne kroki, dlatego tempo
+      # wyznacza wtedy zegar systemowy.
+      def create_timer(period)
+        tick = -> { step(@action) unless @finished }
+        @clock ? node.create_wall_timer(period, &tick) : node.create_timer(period, &tick)
+      end
+
+      def hold(action)
+        return node.logger.error("Rejected action: #{action.inspect}") unless valid?(action)
+
+        @action = action
+      end
+
+      def stamp = @clock ? @clock.stamp : node.now.to_msg
 
       def valid?(action) = action.size == env.action_space.low.size && action.all?(&:finite?)
 
@@ -86,6 +132,7 @@ module RbMuJoCoGymAI
 
       def publish_state(observation)
         publish_joints
+        @camera.publish(stamp) if @camera && (@steps % @camera_every).zero?
         observation = { observation: observation } unless goals?
         observation.sort_by { |key, _| key == :observation ? 1 : 0 }.each do |key, value|
           publish(key, data: numbers(value))
@@ -105,7 +152,7 @@ module RbMuJoCoGymAI
 
       def publish_joints
         simulation = env.simulation
-        publish(:joint_states, header: { stamp: node.now.to_msg }, name: @joints.map(&:first),
+        publish(:joint_states, header: { stamp: stamp }, name: @joints.map(&:first),
                                position: @joints.map { |_, qpos, _| simulation.qpos[qpos] },
                                velocity: @joints.map { |_, _, qvel| simulation.qvel[qvel] })
       end
