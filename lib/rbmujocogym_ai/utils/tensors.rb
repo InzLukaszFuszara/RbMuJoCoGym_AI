@@ -38,10 +38,10 @@ module RbMuJoCoGymAI
     def flags(values) = T.from_bytes(values.map { |value| value ? 1 : 0 }.pack('C*'), [values.size], :bool)
 
     # W bloku vector zwraca same tablice. VectorEnv składa z nich jeden wsad, zamiast tworzyć tensor dla każdego
-    # środowiska z osobna. Ustawienie dotyczy tylko bieżącego Fiber.
-    def plain
+    # środowiska z osobna. Ustawienie dotyczy tylko bieżącego Fiber; plain(false) przywraca tensory.
+    def plain(enabled = true) # rubocop:disable Style/OptionalBooleanParameter
       previous = Thread.current[:rbmujocogym_ai_plain]
-      Thread.current[:rbmujocogym_ai_plain] = true
+      Thread.current[:rbmujocogym_ai_plain] = enabled
       yield
     ensure
       Thread.current[:rbmujocogym_ai_plain] = previous

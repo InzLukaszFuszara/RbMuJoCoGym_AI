@@ -27,6 +27,8 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 - Gem wymaga tylko `rb_mujoco` i `rbtorch_ai`.
 - ROS 2 ([rbros2](https://rubygems.org/gems/rbros2)) jest opcjonalny. Wczytuje go dopiero
   `require 'rbmujocogym_ai/ros2'`, a reszta gema działa bez niego.
+- Zbiory danych (`require 'rbmujocogym_ai/datasets'`) korzystają z biblioteki systemowej libhdf5, a nie z kolejnego gema
+  ani z Pythona. Reszta gema działa bez niej.
 - `rbtorchrl_ai` i `rbtransformersrl_ai` służą do uczenia w przykładach i testach. Nie są zależnościami gema.
   `rbtransformersrl_ai` pochodzi z rubygems.org.
 

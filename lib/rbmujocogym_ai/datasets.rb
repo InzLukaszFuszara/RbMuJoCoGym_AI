@@ -50,6 +50,28 @@ module RbMuJoCoGymAI
                      "Datasets can be downloaded with: minari download #{name}")
     end
 
+    # Zapisuje epizody, np. z kilku obiektów Recorder, jako nowy zbiór i zwraca Dataset.
+    #
+    # name: identyfikator zbioru, np. 'door/moje-v0', env: środowisko, z którego pochodzą epizody, directory: katalog
+    # zamiast root. Pozostałe opcje trafiają do opisu zbioru, np. algorithm_name, author, description.
+    def save(name, episodes, env:, directory: nil, **metadata)
+      raise Error, 'No recorded episodes' if episodes.empty?
+
+      Writer.new(directory || prepare(name), name: name, observation_space: env.observation_space,
+                                             action_space: env.action_space, spec: env.unwrapped.spec,
+                                             metadata: metadata).write(episodes)
+    end
+
+    # Minari wymaga pliku namespace_metadata.json w katalogu przestrzeni nazw.
+    def prepare(name)
+      directory = File.join(root, name)
+      FileUtils.mkdir_p(File.dirname(directory))
+      namespace = File.join(File.dirname(directory), 'namespace_metadata.json')
+      File.write(namespace, '{}') if name.include?('/') && !File.exist?(namespace)
+      directory
+    end
+    private_class_method :prepare
+
     # Powtarza epizod w środowisku i porównuje przebieg z zapisem. Opisuje to klasa Replay.
     def replay(episode, env, **options, &) = Replay.new(episode, env, **options).run(&)
   end

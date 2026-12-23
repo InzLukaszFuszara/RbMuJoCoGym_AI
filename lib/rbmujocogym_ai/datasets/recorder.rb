@@ -40,24 +40,10 @@ module RbMuJoCoGymAI
       # Epizod w trakcie zostaje przerwany (truncated).
       def save(name, directory: nil, **metadata)
         finish(truncated: true)
-        raise Error, 'No recorded episodes' if episodes.empty?
-
-        writer = Writer.new(directory || prepare(name), name: name, observation_space: observation_space,
-                                                        action_space: action_space, spec: unwrapped.spec,
-                                                        metadata: metadata)
-        writer.write(episodes).tap { @episodes = [] }
+        Datasets.save(name, episodes, env: env, directory: directory, **metadata).tap { @episodes = [] }
       end
 
       private
-
-      # Minari wymaga pliku namespace_metadata.json w katalogu przestrzeni nazw.
-      def prepare(name)
-        directory = File.join(Datasets.root, name)
-        FileUtils.mkdir_p(File.dirname(directory))
-        namespace = File.join(File.dirname(directory), 'namespace_metadata.json')
-        File.write(namespace, '{}') if name.include?('/') && !File.exist?(namespace)
-        directory
-      end
 
       COLUMNS = %i[actions observations rewards terminations truncations infos].freeze
       private_constant :COLUMNS
@@ -73,14 +59,17 @@ module RbMuJoCoGymAI
         return if current.nil? || current[:rewards].empty?
 
         current[:truncations][-1] = true if truncated && !current[:terminations].last
+        # W VectorEnv środowiska oddają same tablice, a epizod zawsze składa się z tensorów.
+        @episodes << Tensors.plain(false) { episode(current) }
+      end
+
+      def episode(current)
         actions = Tensors.matrix(current[:actions].map { |action| Tensors.floats(action) })
-        @episodes << Episode.new(
-          **current, id: episodes.size, observations: Tensors.stack(current[:observations]),
-                     actions: actions.to(action_space.dtype), rewards: Tensors.vector(current[:rewards].map(&:to_f)),
-                     terminations: Tensors.flags(current[:terminations]),
-                     truncations: Tensors.flags(current[:truncations]),
-                     infos: (stack_infos(current[:infos]) if @record_infos)
-        )
+        flags = current.slice(:terminations, :truncations).transform_values { |values| Tensors.flags(values) }
+        Episode.new(**current, **flags, id: episodes.size, observations: Tensors.stack(current[:observations]),
+                                        actions: actions.to(action_space.dtype),
+                                        rewards: Tensors.vector(current[:rewards].map(&:to_f)),
+                                        infos: (stack_infos(current[:infos]) if @record_infos))
       end
 
       # Zapis Minari ma też info z reset. Wpis, którego reset nie zwraca, ma tam NaN albo false.

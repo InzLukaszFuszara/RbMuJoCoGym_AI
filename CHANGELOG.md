@@ -1,5 +1,18 @@
 # Zmiany
 
+## 0.8.0
+
+Niewydana na rubygems.org.
+
+- `make_vec` i `VectorEnv`: wiele kopii środowiska w jednym wywołaniu, liczonych razem na wątkach MuJoCo, z trzema
+  sposobami rozpoczynania nowych epizodów.
+- `require 'rbmujocogym_ai/datasets'`: zapis przebiegów (`Recorder`), odczyt i odtwarzanie zbiorów Minari w HDF5 bez
+  Pythona. Wymaga biblioteki systemowej libhdf5.
+- `TorchRL.wrap_vector` i `TorchRL.transitions`: wsad środowisk i dane do uczenia offline.
+- Krótszy czas kroku: `PointMaze` około dwa razy, Fetch i `AntMaze` o około jedną trzecią.
+- `env.spec` zawiera opcje i limit kroków podane w `make`, a Adroit przyjmuje też `initial_state_dict`, jak oryginał.
+- Przykład `examples/offline_adroit.rb`: dłoń uczy się otwierać drzwi z gotowego zbioru.
+
 ## 0.7.0
 
 Niewydana na rubygems.org.

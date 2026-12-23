@@ -20,7 +20,7 @@ Każda wersja jest gotowa, gdy:
 | [0.5.0](#050--franka-kitchen-i-połączenia) | Franka Kitchen i połączenia | gotowa |
 | [0.6.0](#060--wielu-agentów) | Wielu agentów (MaMuJoCo) | gotowa |
 | [0.7.0](#070--obraz) | Obraz | gotowa |
-| [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | planowana |
+| [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | gotowa |
 | [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | planowana |
 | [1.0.0](#100--stabilne-api) | Stabilne API | planowana |
 
@@ -77,13 +77,14 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
 ## 0.8.0 – szybkość i dane
 
-- [ ] `VectorEnv`: wiele kopii środowiska w jednym wywołaniu, także na kilku wątkach MuJoCo
-- [ ] Krótszy czas kroku w małych środowiskach, zwłaszcza `PointMaze`
-- [ ] Zapis przebiegów oraz odtwarzanie zbiorów Minari dla Adroit, labiryntów i kuchni
-- [ ] Przykład: uczenie offline na zbiorze Adroit
+- [x] `VectorEnv`: wiele kopii środowiska w jednym wywołaniu, także na kilku wątkach MuJoCo
+- [x] Krótszy czas kroku w małych środowiskach, zwłaszcza `PointMaze`
+- [x] Zapis przebiegów oraz odtwarzanie zbiorów Minari dla Adroit, labiryntów i kuchni
+- [x] Przykład: uczenie offline na zbiorze Adroit
 
 ## 0.9.0 – ROS 2 i platformy
 
+- [ ] Odtworzenie prawdziwych zbiorów D4RL z serwera Minari
 - [ ] Testy z prawdziwym ROS 2 Jazzy i gemem rbros2
 - [ ] Czas symulacji w temacie `/clock` i obraz z kamery w `sensor_msgs/msg/Image`
 - [ ] Sterowanie w czasie rzeczywistym zegarem węzła

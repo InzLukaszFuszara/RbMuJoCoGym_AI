@@ -120,6 +120,20 @@ class DatasetsTest < GymTest
     end
   end
 
+  # Przebiegi z wielu kopii środowiska naraz.
+  def test_recorders_in_a_vector_env
+    in_directory do
+      vector = Gym::VectorEnv.new(3) { Datasets::Recorder.new(Gym.make('AdroitHandDoor-v2', max_episode_steps: 4)) }
+      vector.reset(seed: 0)
+      4.times { vector.step(vector.sample_actions) }
+      dataset = Datasets.save('door/wsad-v0', vector.envs.flat_map(&:episodes), env: vector.envs.first)
+      assert_equal [0, 1, 2], dataset.map(&:seed)
+      assert(replay(dataset).all? { |result| result.match?(tolerance: 1e-6) })
+    ensure
+      vector&.close
+    end
+  end
+
   def test_reset_ends_the_episode
     env = Datasets::Recorder.new(Gym.make('PointMaze_UMaze-v3'))
     env.reset
