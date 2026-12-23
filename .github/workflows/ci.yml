@@ -97,7 +97,7 @@ jobs:
         with:
           ruby-version: '3.4'
           bundler-cache: true
-      - run: python3 -m pip install 'minari[hdf5,hf]'
+      - run: python3 -m pip install "minari[hdf5,hf]==0.6.0" gymnasium==1.4.0 gymnasium-robotics==1.4.3 "mujoco==$MUJOCO_VERSION"
       - name: Pobranie i odtworzenie
         shell: bash
         run: |
@@ -105,7 +105,8 @@ jobs:
           while read -r dataset env; do
             echo "== $dataset"
             minari download "$dataset" < <(yes) || { failed=1; continue; }
-            bundle exec ruby -W0 -Ilib tools/replay_dataset.rb "$dataset" $env || failed=1
+            bundle exec ruby -W0 -Ilib tools/replay_dataset.rb "$dataset" "$env" | tee ruby.txt || failed=1
+            python3 -W ignore tools/replay_dataset.py "$dataset" "$env" ruby.txt || failed=1
           done <<'LISTA'
           D4RL/door/human-v2 AdroitHandDoor-v2
           D4RL/pen/human-v2 AdroitHandPen-v2
@@ -151,9 +152,15 @@ jobs:
           # Paczki Ruby MSVC nie mają certyfikatów CA.
           $env:SSL_CERT_FILE = (Get-Item 'C:\Program Files\Git\*\etc\ssl\cert.pem')[0].FullName
           ruby -v
-          # jom nie czyta Makefile gema ffi.
+          # Gem ffi nie buduje własnego libffi w MSVC, a jom nie czyta jego Makefile.
+          vcpkg install libffi:x64-windows
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows"
+          $env:INCLUDE = "$vcpkg\include;$env:INCLUDE"
+          $env:LIB = "$vcpkg\lib;$env:LIB"
+          Copy-Item "$vcpkg\bin\*.dll" (Split-Path (Get-Command ruby).Source)
           $env:MAKE = 'nmake'
-          ruby -S gem install --no-document ffi:1.17.4
+          ruby -S gem install --no-document ffi:1.17.4 -- --enable-system-libffi
+          ruby -rffi -e 'puts FFI::VERSION'
           $env:MAKE = 'jom'
           ruby -S gem install --no-document minitest:5.27.0 rb_mujoco rbtorch_ai rbtorchrl_ai rbros2_emulator
       - name: Testy
