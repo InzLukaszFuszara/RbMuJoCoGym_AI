@@ -15,7 +15,8 @@ class ReadmeTest < GymTest
     output, = capture_io do
       examples.each { |code| scope.module_eval(code, 'README.md') }
     end
-    assert_equal "[10]\ntrue\n[5]\n0.0\n[2]\n2\n[50, 1]\n[250]\n", output
+    assert_equal "[10]\ntrue\n[5]\n0.0\n[2]\n2\n[:agent_0, :agent_1, :agent_2, :agent_3]\n4\n" \
+                 "[50, 1]\n[250]\n[5, 2, 3]\n", output
   end
 
   def test_every_link_to_a_file_exists
@@ -25,7 +26,7 @@ class ReadmeTest < GymTest
   end
 
   def test_every_named_environment_is_registered
-    names = read('README.md').scan(/`((?:Fetch|Hand|PointMaze|AntMaze|Adroit|Franka)\w+-v\d)`/).flatten
+    names = read('README.md').scan(/`([A-Z]\w+-v\d)`/).flatten
     assert_empty names - Gym.env_ids
   end
 end

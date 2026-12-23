@@ -4,6 +4,7 @@ require 'rbmujocogym_ai'
 require 'rbtorchrl_ai'
 
 require_relative 'torchrl/hindsight'
+require_relative 'torchrl/multi_agent'
 
 module RbMuJoCoGymAI
   # Połączenie z gemem rbtorchrl_ai. Wczytuje je osobne: require 'rbmujocogym_ai/torchrl'.
@@ -31,6 +32,9 @@ module RbMuJoCoGymAI
       RbTorchRLAI::Envs::GymLikeEnv.new(SymbolKeys.new(env), seed: seed, action_spec: spec(env.action_space, dtype),
                                                              observation_spec: spec(env.observation_space, dtype))
     end
+
+    # Środowisko wielu agentów z grupą :agents, np. dla RbTorchRLAI::Objectives::MAPPOLoss.
+    def wrap_multi_agent(env, seed: nil, dtype: :float32) = MultiAgent.new(env, seed: seed, dtype: dtype)
 
     # Specyfikacja RbTorchRLAI::Data odpowiadająca przestrzeni.
     def spec(space, dtype = :float32)

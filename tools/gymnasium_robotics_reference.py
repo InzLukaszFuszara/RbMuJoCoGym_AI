@@ -3,8 +3,10 @@
 python3 -B tools/gymnasium_robotics_reference.py test/fixtures/gymnasium_robotics.json
 """
 
+import importlib
 import json
 import sys
+from pathlib import Path
 
 import gymnasium
 import gymnasium_robotics
@@ -23,7 +25,38 @@ ENVIRONMENTS = [
     "PointMaze_Large_Diverse_GRDense-v3", "AntMaze_UMazeDense-v5", "AntMaze_Medium_Diverse_GR-v5",
     "AdroitHandDoor-v2", "AdroitHandDoorSparse-v2", "AdroitHandHammer-v2", "AdroitHandPen-v2",
     "AdroitHandRelocate-v2", "FrankaKitchen-v1",
+    "Ant-v5", "HalfCheetah-v5", "Hopper-v5", "Humanoid-v5", "HumanoidStandup-v5", "InvertedPendulum-v5",
+    "InvertedDoublePendulum-v5", "Pusher-v5", "Reacher-v5", "Swimmer-v5", "Walker2d-v5",
 ]
+# Podział, zasięg obserwacji i zapisywane środowisko.
+MULTI_AGENT = [
+    ("Ant", "2x4", 1), ("Ant", "2x4d", 0), ("Ant", "4x2", 2), ("HalfCheetah", "2x3", 1), ("HalfCheetah", "6x1", 2),
+    ("Hopper", "3x1", 1), ("Humanoid", "9|8", 1), ("HumanoidStandup", "9|8", 0), ("Reacher", "2x1", 1),
+    ("Pusher", "3p", 1), ("Swimmer", "2x1", 0), ("Walker2d", "2x3", 1), ("CoupledHalfCheetah", "1p1", 1),
+    ("ManySegmentSwimmer", "10x2", 1), ("ManySegmentAnt", "2x3", 1), ("ManySegmentAnt", "3x1", 2),
+    ("InvertedPendulum", None, 1),
+]
+# Błędy MaMuJoCo, które gem też poprawia: agent geparda 0 widział stawy geparda 1, mrówka z segmentów myliła indeksy
+# i kopiowała stawy zamiast łączyć segmenty, a dwa stawy ramienia miały tę samą nazwę i przypadkową kolejność.
+# Jakobian ścięgna jest w nowym MuJoCo macierzą rzadką, więc oryginał odmawia utworzenia CoupledHalfCheetah.
+MAMUJOCO = "gymnasium_robotics.envs.multiagent_mujoco."
+FIXES = {
+    MAMUJOCO + "obsk": [
+        *[(f"{index} - off", f"{index} + off") for index in (-4, -3, -2, -1)],
+        ("deepcopy(hip1n)", "hip1n"), ("deepcopy(hip2n)", "hip2n"),
+        ('"r_wrist_roll_joint", 0, 0', '"r_shoulder_pan_joint", 0, 0'),
+        ('"r_wrist_roll_joint", 1, 1', '"r_shoulder_lift_joint", 1, 1'),
+        ('"bthigh0",\n            -6,\n            -6,', '"bthigh0",\n            -15,\n            -15,'),
+        *[(f'{name}0", {index}, {index}', f'{name}0", {index - 9}, {index - 9}')
+          for name, index in (("bshin", -5), ("bfoot", -4), ("fthigh", -3), ("fshin", -2), ("ffoot", -1))],
+        ("data.ten_J[tendon]", "dense_jacobian(data)[tendon]"),
+    ],
+    MAMUJOCO + "coupled_half_cheetah": [
+        ('Version(mujoco.__version__) > Version("3.5.0")', "False"),
+        ("self.data.ten_J[0]", "dense_jacobian(self.data)[0]"),
+    ],
+    MAMUJOCO + "mujoco_multi": [],
+}
 SEED = 3
 STEPS = 25
 RECORDED = [1, 5, 25]
@@ -44,10 +77,10 @@ def rollout(env_id):
     env = gymnasium.make(env_id).unwrapped
     size = env.action_space.shape[0]
     observation, _ = env.reset(seed=SEED)
-    record = {"actions": size, "reset": plain(observation), "steps": {}, "rewards": [], "success": []}
+    record = {"actions": size, "reset": plain(observation), "steps": {}, "rewards": [], "success": [], "terminated": []}
     for step in range(1, STEPS + 1):
         observation, reward, terminated, _, info = env.step(action(step, size))
-        assert not terminated
+        record["terminated"].append(bool(terminated))
         if step in RECORDED:
             record["steps"][step] = plain(observation)
         record["rewards"] += plain(reward)
@@ -56,6 +89,48 @@ def rollout(env_id):
     record["second_reset"] = plain(observation)
     env.close()
     return record
+
+
+def dense_jacobian(data):
+    model = data.model
+    dense = np.zeros((model.ntendon, model.nv))
+    for tendon in range(model.ntendon):
+        start = model.ten_J_rowadr[tendon]
+        row = slice(start, start + model.ten_J_rownnz[tendon])
+        dense[tendon, model.ten_J_colind[row]] = data.ten_J[row]
+    return dense
+
+
+def fix_mamujoco():
+    for name, fixes in FIXES.items():
+        module = importlib.import_module(name)
+        source = Path(module.__file__).read_text(encoding="utf-8")
+        for old, new in fixes:
+            assert old in source, old
+            source = source.replace(old, new)
+        module.dense_jacobian = dense_jacobian
+        exec(compile(source, module.__file__, "exec"), module.__dict__)
+    return module
+
+
+def multi_agent():
+    module = fix_mamujoco()
+    records = []
+    for scenario, agent_conf, agent_obsk in MULTI_AGENT:
+        env = module.MultiAgentMujocoEnv(scenario, agent_conf, agent_obsk)
+        size = env.single_agent_env.action_space.shape[0]
+        observations, _ = env.reset(seed=SEED)
+        record = {"scenario": scenario, "agent_conf": agent_conf, "agent_obsk": agent_obsk, "actions": size,
+                  "reset": plain(observations), "rewards": []}
+        for step in range(1, STEPS + 1):
+            actions = env.map_global_action_to_local_actions(action(step, size))
+            observations, reward, _, _, _ = env.step(actions)
+            record["rewards"] += plain(reward["agent_0"])
+        record["last"] = plain(observations)
+        record["state"] = plain(env.state())
+        records.append(record)
+        env.close()
+    return records
 
 
 def rewards():
@@ -110,7 +185,7 @@ def main():
         "versions": {"gymnasium_robotics": gymnasium_robotics.__version__, "gymnasium": gymnasium.__version__,
                      "mujoco": mujoco.__version__, "numpy": np.__version__},
         "seed": SEED, "environments": {env_id: rollout(env_id) for env_id in ENVIRONMENTS},
-        "rewards": rewards(), "rotations": rotation_cases(), "random": random_cases(),
+        "multi_agent": multi_agent(), "rewards": rewards(), "rotations": rotation_cases(), "random": random_cases(),
     }
     with open(sys.argv[1], "w", encoding="utf-8") as file:
         json.dump(data, file, separators=(",", ":"))

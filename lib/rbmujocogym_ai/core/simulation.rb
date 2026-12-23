@@ -22,6 +22,7 @@ module RbMuJoCoGymAI
       ObjectSpace.define_finalizer(self, self.class.release(@memory))
       cache_views
       @ids = {}
+      @views = {}
     end
 
     # Zwalnia pamięć C dokładnie raz: z close albo przy usuwaniu obiektu.
@@ -89,6 +90,13 @@ module RbMuJoCoGymAI
     def set_joint_qpos(name, values) = write(qpos, qpos_range(name), values)
     def set_joint_qvel(name, values) = write(qvel, qvel_range(name), values)
 
+    # Dowolne pole mjData jako tablica Float, np. values(:cvel).
+    def values(field)
+      return tendon_jacobian if field == :ten_J
+
+      (@views[field] ||= data.public_send(field)).to_a
+    end
+
     # Położenia i prędkości wszystkich stawów, których nazwa zaczyna się od "robot".
     def robot_state
       @robot_indices ||= begin
@@ -126,6 +134,19 @@ module RbMuJoCoGymAI
     end
 
     private
+
+    # Jakobian ścięgien [ntendon * nv]. MuJoCo przechowuje tylko jego niezerowe elementy.
+    def tendon_jacobian
+      columns = model.nv
+      dense = Array.new(model.ntendon * columns, 0.0)
+      model.ntendon.times do |tendon|
+        start = model.ten_J_rowadr[tendon]
+        (start...(start + model.ten_J_rownnz[tendon])).each do |index|
+          dense[(tendon * columns) + model.ten_J_colind[index]] = data.ten_J[index]
+        end
+      end
+      dense
+    end
 
     def cache_views
       %i[qpos qvel ctrl xpos xquat site_xpos site_xmat sensordata cfrc_ext].each do |name|
