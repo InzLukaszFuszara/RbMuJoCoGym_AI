@@ -16,8 +16,12 @@ class ReadmeTest < GymTest
       examples.each { |code| scope.module_eval(code, 'README.md') }
     end
     assert_equal "[10]\ntrue\n[5]\n0.0\n[2]\n2\n[:agent_0, :agent_1, :agent_2, :agent_3]\n4\n" \
-                 "[240, 320, 3]\n[50, 1]\n[250]\n[5, 2, 3]\n[3, 3, 64, 64]\n", output
-  rescue Gym::RenderingError => e
+                 "[8, 10]\n[[8], 8]\n[21, 39]\ntrue\n[240, 320, 3]\n" \
+                 "[50, 1]\n[250]\n[5, 2, 3]\n[4, 10, 1]\n[5, 4]\n[3, 3, 64, 64]\n", output
+  rescue Gym::Error => e
+    # Bez OpenGL albo HDF5 przykłady nie mogą działać.
+    raise unless e.is_a?(Gym::RenderingError) || e.message.include?('need the HDF5 library')
+
     skip e.message
   end
 

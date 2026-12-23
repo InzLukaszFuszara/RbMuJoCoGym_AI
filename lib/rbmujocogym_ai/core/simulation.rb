@@ -2,6 +2,7 @@
 
 module RbMuJoCoGymAI
   # Model i stan MuJoCo z dostępem do elementów po nazwie. Położenia i prędkości są tablicami Float.
+  # Pola qpos, qvel, ctrl i podobne to widoki DoubleView na pamięć C.
   class Simulation
     OBJECTS = { body: [MuJoCo::MJOBJ_BODY, :nbody], joint: [MuJoCo::MJOBJ_JOINT, :njnt],
                 geom: [MuJoCo::MJOBJ_GEOM, :ngeom], site: [MuJoCo::MJOBJ_SITE, :nsite],
@@ -10,6 +11,8 @@ module RbMuJoCoGymAI
     QPOS_SIZES = { MuJoCo::MJJNT_FREE => 7, MuJoCo::MJJNT_BALL => 4 }.freeze
     QVEL_SIZES = { MuJoCo::MJJNT_FREE => 6, MuJoCo::MJJNT_BALL => 3 }.freeze
 
+    # Obiekt z metodą call(symulacja, liczba kroków), który zastępuje zwykłe kroki, albo nil.
+    attr_accessor :stepper
     attr_reader :model, :data, :qpos, :qvel, :ctrl, :xpos, :xquat, :site_xpos, :site_xmat, :sensordata, :cfrc_ext
 
     def initialize(path)
@@ -37,8 +40,17 @@ module RbMuJoCoGymAI
     def close = self.class.release(@memory).call
     def closed? = @memory.empty?
 
-    def step(count = 1) = count.times { MuJoCo.mj_step(model, data) }
-    def forward = MuJoCo.mj_forward(model, data)
+    # Wykonuje kroki symulacji. Z ustawionym stepper robi to on, np. dla wielu symulacji naraz (Envs::VectorEnv).
+    def step(count = 1)
+      return stepper.call(self, count) if stepper
+
+      count.times { Engine.step(@model_pointer, @data_pointer) }
+    end
+
+    def forward = Engine.forward(@model_pointer, @data_pointer)
+
+    # Siły zewnętrzne (cfrc_ext) i przyspieszenia ciał, które MuJoCo liczy tylko na żądanie.
+    def rne_post_constraint = Engine.rne_post_constraint(@model_pointer, @data_pointer)
 
     # Stan początkowy modelu, razem ze sterowaniem i pamięcią solvera.
     def reset_data = MuJoCo.mj_reset_data(model, data)
@@ -68,7 +80,7 @@ module RbMuJoCoGymAI
     end
 
     # Wiersz macierzy z modelu lub stanu jako tablica.
-    def row(view, index) = view.row(index).to_a
+    def row(view, index) = view.row_values(index)
 
     def body_xpos(name) = row(xpos, id(:body, name))
     def site_position(name) = row(site_xpos, id(:site, name))
@@ -78,7 +90,7 @@ module RbMuJoCoGymAI
     def site_velocity(name)
       count = model.nv
       linear, angular = @jacobians ||= Array.new(2) { FFI::MemoryPointer.new(:double, 3 * count) }
-      MuJoCo.mj_jac_site(model, data, linear, angular, id(:site, name))
+      Engine.jac_site(@model_pointer, @data_pointer, linear, angular, id(:site, name))
       velocities = qvel.to_a
       [linear, angular].map do |jacobian|
         jacobian.read_array_of_double(3 * count).each_slice(count).map { |line| Vec.dot(line, velocities) }
@@ -153,8 +165,10 @@ module RbMuJoCoGymAI
     end
 
     def cache_views
+      @model_pointer = model.to_ptr
+      @data_pointer = data.to_ptr
       %i[qpos qvel ctrl xpos xquat site_xpos site_xmat sensordata cfrc_ext].each do |name|
-        instance_variable_set(:"@#{name}", data.public_send(name))
+        instance_variable_set(:"@#{name}", DoubleView.wrap(data.public_send(name)))
       end
     end
 
@@ -172,7 +186,7 @@ module RbMuJoCoGymAI
       end
     end
 
-    def read(view, range) = range.map { |index| view[index] }
+    def read(view, range) = view[range.begin, range.size]
 
     def write(view, range, values)
       values = Array(values)

@@ -40,7 +40,7 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: OpenGL i ekran wirtualny
-        run: sudo apt-get update && sudo apt-get install -y libosmesa6 libegl1 libglfw3 xvfb
+      - name: OpenGL, ekran wirtualny i HDF5
+        run: sudo apt-get update && sudo apt-get install -y libosmesa6 libegl1 libglfw3 xvfb libhdf5-dev
       - run: xvfb-run -a bundle exec rake
       - run: gem build rbmujocogym_ai.gemspec

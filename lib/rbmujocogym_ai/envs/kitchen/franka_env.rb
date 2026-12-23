@@ -21,9 +21,9 @@ module RbMuJoCoGymAI
         @action_space = Spaces::Box.new(-1.0, 1.0, shape: [JOINTS])
       end
 
-      def step(action)
+      def advance(action)
         simulate(feasible_control(Vec.scale(Vec.clip(action_values(action), -1.0, 1.0), MAX_VELOCITY)))
-        [observation, 0.0, false, false, {}]
+        [0.0, false, false, {}]
       end
 
       # Wartości z dodanym szumem jednostajnym o podanych amplitudach.

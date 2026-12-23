@@ -10,11 +10,11 @@ module RbMuJoCoGymAI
         super(model_path, frame_skip: 1, observation_size: 4)
       end
 
-      def step(action)
+      def advance(action)
         action = Vec.clip(action_values(action), -1.0, 1.0)
         set_state(simulation.qpos.to_a, Vec.clip(simulation.qvel.to_a, -MAX_SPEED, MAX_SPEED))
         simulate(action)
-        [observation, 0.0, false, false, {}]
+        [0.0, false, false, {}]
       end
     end
 

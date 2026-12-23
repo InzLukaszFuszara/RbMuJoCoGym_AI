@@ -22,10 +22,11 @@ Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytoriu
 
 ```sh
 gem build rbmujocogym_ai.gemspec
-gem install rbmujocogym_ai-0.7.0.gem
+gem install rbmujocogym_ai-0.8.0.gem
 ```
 
 Do rysowania obrazu potrzebna jest jedna z bibliotek OpenGL: EGL, GLFW albo OSMesa. Okno na żywo wymaga GLFW i ekranu.
+Zbiory danych wymagają biblioteki HDF5 (`apt install libhdf5-dev` albo `brew install hdf5`).
 
 ## Pierwsze kroki
 
@@ -139,6 +140,67 @@ env.close
 steruje całym robotem. Własny podział przyjmuje opcja `factorization:` (`Envs::Factorization` z elementami `Envs::Node`).
 `state` zwraca pełny stan, a metody `map_…` przeliczają akcje i obserwacje między agentami a całym robotem.
 
+## Wiele kopii naraz
+
+`make_vec` tworzy kilka kopii środowiska i liczy ich kroki razem na wątkach MuJoCo. Wyniki są co do bitu takie same jak
+z osobnych środowisk, a wsady mają wymiar środowisk na początku:
+
+```ruby
+env = RbMuJoCoGymAI.make_vec('FetchReach-v4', 8)
+observations, _infos = env.reset(seed: 0) # ziarna od 0 do 7
+p observations[:observation].sizes # [8, 10]
+_observations, rewards, _terminated, _truncated, infos = env.step(env.sample_actions)
+p [rewards.sizes, infos.size] # [[8], 8]
+env.close
+```
+
+`threads:` ustala liczbę wątków. Domyślnie jest ich tyle co procesorów, a w małych środowiskach, takich jak `PointMaze`,
+w których kopiowanie stanu trwa dłużej niż symulacja, zostaje jeden. `autoreset:` decyduje, co dzieje się po końcu epizodu:
+
+| `autoreset` | Działanie |
+| --- | --- |
+| `:next_step` (domyślnie) | następny `step` pomija akcję i zwraca początek nowego epizodu z nagrodą 0 |
+| `:same_step` | ten sam `step` zwraca początek nowego epizodu, a ostatnia obserwacja jest w `info[:final_observation]` |
+| `:disabled` | trzeba wywołać `reset(mask: [...])` dla zakończonych środowisk |
+
+Własne środowisko albo nakładki przyjmuje `RbMuJoCoGymAI::VectorEnv.new(8) { ... }`; blok tworzy jedną kopię.
+
+## Zbiory danych
+
+`require 'rbmujocogym_ai/datasets'` pozwala zapisywać przebiegi i czytać zbiory w formacie
+[Minari](https://minari.farama.org) (HDF5), bez Pythona. `Recorder` zapamiętuje epizody, a `replay` powtarza zapisany
+epizod w symulacji i podaje największą różnicę względem zapisu:
+
+```ruby
+require 'tmpdir'
+require 'rbmujocogym_ai/datasets'
+
+recorder = RbMuJoCoGymAI::Datasets::Recorder.new(RbMuJoCoGymAI.make('AdroitHandDoor-v2', max_episode_steps: 20))
+recorder.reset(seed: 0)
+20.times { recorder.step(recorder.action_space.sample) }
+Dir.mktmpdir do |directory|
+  dataset = recorder.save('door/losowe-v0', directory: File.join(directory, 'losowe-v0'), algorithm_name: 'losowa')
+  p dataset[0].observations.sizes # [21, 39]
+  env = dataset.make_env
+  p RbMuJoCoGymAI::Datasets.replay(dataset[0], env).match? # true
+  env.close
+end
+recorder.close
+```
+
+Bez `directory:` zbiór trafia do katalogu Minari (`~/.minari/datasets` albo `MINARI_DATASETS_PATH`), a
+`Datasets.open('door/losowe-v0')` go otwiera. Tak samo otwiera się zbiory pobrane poleceniem
+`minari download D4RL/door/human-v2`. Jeśli zbiór powstał w starszej wersji środowiska, podaj nową:
+`dataset.make_env(id: 'AdroitHandDoor-v2')`; przebiegi mogą się wtedy różnić.
+
+- Zbiory zapisane w Pythonie dla Adroit, labiryntu i kuchni odtwarzają się w gemie z różnicą poniżej 1e-9, a zbiory
+  zapisane przez gem wczytuje Minari 0.6.0 (`tools/check_minari.py`). Prawdziwych zbiorów D4RL jeszcze nie sprawdzono.
+- Akcje są zapisywane w typie przestrzeni akcji, zwykle `float32`. Akcja podana dokładniej odtwarza się z małą różnicą.
+- `info` z `reset` nie ma niektórych wpisów, np. `success` w Adroit. W zbiorze jest wtedy na początku `false` albo NaN.
+- W zapisanych zbiorach nie ma klasy środowiska z Pythona, więc zamiast `recover_environment` użyj w Pythonie
+  `gym.make(dataset.env_spec.id)`.
+- Nie działają zbiory z obrazami JPEG ani w formacie Arrow.
+
 ## Obraz
 
 ```ruby
@@ -197,6 +259,22 @@ p team.rollout(5)[:agents, :action].sizes # [5, 2, 3]
 team.close
 ```
 
+`wrap_vector` zamienia wynik `make_vec` na środowisko z `batch_size` [n], a `transitions` epizody ze zbioru danych na
+kroki dla bufora i strat uczenia offline:
+
+```ruby
+source = RbMuJoCoGymAI.make_vec('PointMaze_UMaze-v3', 4, autoreset: :disabled)
+batch = RbMuJoCoGymAI::TorchRL.wrap_vector(source, seed: 0)
+p batch.rollout(10, break_when_any_done: false)[:next, :reward].sizes # [4, 10, 1]
+batch.close
+
+recorder = RbMuJoCoGymAI::Datasets::Recorder.new(RbMuJoCoGymAI.make('PointMaze_UMaze-v3', max_episode_steps: 5))
+recorder.reset(seed: 0)
+5.times { recorder.step([1.0, 0.0]) }
+p RbMuJoCoGymAI::TorchRL.transitions(recorder.episodes)[:next, :observation].sizes # [5, 4]
+recorder.close
+```
+
 `from_pixels: true` dodaje do obserwacji obraz `:pixels` [kanały, wysokość, szerokość] w trybie `render_mode`:
 
 ```ruby
@@ -206,7 +284,7 @@ p camera.rollout(3)[:pixels].sizes # [3, 3, 64, 64]
 camera.close
 ```
 
-Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch). Inne ziarno daje inny wynik.
+Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch, a na zbiorze Adroit na czterech). Inne ziarno daje inny wynik.
 
 | Przykład | Metoda | Czas | Wynik |
 | --- | --- | --- | --- |
@@ -214,7 +292,12 @@ Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch). Inne
 | `ruby -Ilib examples/ppo_point_maze.rb` | PPO (RbTorchRL_AI) | 180 s | odległość od celu na końcu epizodu: 2,62 m przed uczeniem, 0,09 m po |
 | `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 157 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 57 po |
 | `ruby -Ilib examples/bc_from_pixels.rb` | naśladowanie nauczyciela, DAgger (RbTorchRL_AI) | 55 s | polityka widzi cel tylko na obrazie z kamery: 0% osiągniętych celów przed uczeniem, 100% po (20 prób) |
+| `ruby -Ilib examples/offline_adroit.rb` | klonowanie zachowania i IQL na gotowym zbiorze (RbTorchRL_AI) | 162 s | dłoń Adroit otwiera drzwi w 91% z 96 prób po IQL i w 58% po klonowaniu; w zbiorze udane jest 65% epizodów |
 | `ruby -Ilib examples/grpo_fetch_reach.rb` | SFT i GRPO (RbTransformersRL_AI) | 59 s | trzy polecenia modelu językowego przybliżają chwytak średnio o 1,8 cm, przed GRPO oddalały o 2,4 cm; wzorcowe polecenia dają 4,3 cm |
+
+Przykład Adroit sam zbiera dane: szuka ruchu otwierającego drzwi metodą CEM i nagrywa go z zakłóceniami. Od ziarna
+(`SEED`) zależy, ile to trwa. Zamiast tego przyjmuje też zbiór Minari:
+`ruby -Ilib examples/offline_adroit.rb 4000 D4RL/door/human-v2 AdroitHandDoor-v2`.
 
 Przykład GRPO korzysta z gema [rbtransformersrl_ai](https://rubygems.org/gems/rbtransformersrl_ai). Gema rbtorchrl_ai
 nie ma jeszcze na rubygems.org, więc `Gemfile` pobiera go z repozytorium.
@@ -273,25 +356,26 @@ Celowe różnice:
 - Agenci `Walker2d` widzą prędkości ograniczone do przedziału od -10 do 10, tak jak w pełnym stanie.
 - `action_space.sample` nie odtwarza liczb NumPy dla przestrzeni bez granic i dla `Dict`.
 
-Średni czas kroku w ms (jeden wątek):
+Średni czas kroku w ms: jedno środowisko na jednym wątku oraz 16 kopii, krok wszystkich razem (4 procesory).
 
-| Środowisko | Ruby | Python |
-| --- | --- | --- |
-| `PointMaze_UMaze-v3` | 0,20 | 0,05 |
-| `FetchReach-v4` | 0,93 | 0,66 |
-| `HandManipulateBlock-v1` | 1,27 | 1,34 |
-| `AntMaze_UMaze-v5` | 0,80 | 0,51 |
+| Środowisko | Ruby | Python | 16 osobnych środowisk | `make_vec` z 16 kopiami |
+| --- | --- | --- | --- | --- |
+| `PointMaze_UMaze-v3` | 0,08 | 0,04 | 1,1 | 1,1 |
+| `FetchReach-v4` | 0,61 | 0,71 | 9,8 | 6,6 |
+| `HandManipulateBlock-v1` | 0,79 | 1,17 | 13,4 | 7,3 |
+| `AntMaze_UMaze-v5` | 0,44 | 0,37 | 7,8 | 5,7 |
+| `FrankaKitchen-v1` | 2,8 | nie mierzono | 44,7 | 19,8 |
 
 ## Rozwój
 
 ```sh
 bundle install
 bundle exec rake          # testy i RuboCop
-bundle exec rake examples # wszystkie przykłady, około 9 minut
+bundle exec rake examples # wszystkie przykłady, około 12 minut
 ```
 
-Testy obrazu potrzebują OSMesa (`apt install libosmesa6`), a testy okna GLFW i ekranu, np. `xvfb-run -a bundle exec rake`. Bez
-nich są pomijane. Okno sprawdza się też na zrzutach ekranu, według [VISUAL.md](VISUAL.md). Spis zasad jest w
+Testy obrazu potrzebują OSMesa (`apt install libosmesa6`), a testy okna GLFW i ekranu, np. `xvfb-run -a bundle exec rake`. Testy zbiorów
+potrzebują HDF5. Bez nich są pomijane. Okno sprawdza się też na zrzutach ekranu, według [VISUAL.md](VISUAL.md). Spis zasad jest w
 [KNOWLEDGE.md](KNOWLEDGE.md).
 
 Testy ROS 2 używają emulatora. Z zainstalowanym ROS 2 uruchom je przez `ROS2=1 bundle install`, a potem
