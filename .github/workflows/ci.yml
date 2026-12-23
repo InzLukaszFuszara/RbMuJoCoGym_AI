@@ -8,7 +8,7 @@ on:
         description: Platforma
         type: choice
         default: all
-        options: [all, linux-x64, linux-arm64, ros2, windows]
+        options: [all, linux-x64, linux-arm64, ros2, minari, windows]
       ruby:
         description: Ruby na Linuksie bez ROS 2
         type: choice
@@ -82,6 +82,38 @@ jobs:
           source /opt/ros/jazzy/setup.bash
           bundle exec ruby -W0 -Ilib examples/ros2_env_node.rb
           bundle exec ruby -W0 -Ilib examples/ros2_realtime_camera.rb
+
+  # Prawdziwe zbiory D4RL z serwera Minari.
+  minari:
+    name: Zbiory D4RL
+    if: contains(fromJSON('["all", "minari"]'), inputs.platform)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/libraries
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - run: python3 -m pip install 'minari[hdf5,hf]'
+      - name: Pobranie i odtworzenie
+        shell: bash
+        run: |
+          failed=0
+          while read -r dataset env; do
+            echo "== $dataset"
+            yes | minari download "$dataset" || { failed=1; continue; }
+            bundle exec ruby -W0 -Ilib tools/replay_dataset.rb "$dataset" $env || failed=1
+          done <<'LISTA'
+          D4RL/door/human-v2 AdroitHandDoor-v2
+          D4RL/pen/human-v2 AdroitHandPen-v2
+          D4RL/hammer/human-v2 AdroitHandHammer-v2
+          D4RL/relocate/human-v2 AdroitHandRelocate-v2
+          D4RL/pointmaze/umaze-v2 PointMaze_UMaze-v3
+          D4RL/kitchen/complete-v2 FrankaKitchen-v1
+          LISTA
+          exit $failed
 
   # Ruby zbudowane przez MSVC, bo tylko takie obsługuje rbtorch_ai. Bez testów, które potrzebują rbtorchrl_ai, HDF5
   # albo OpenGL.
