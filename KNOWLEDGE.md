@@ -51,7 +51,12 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 
 - Zmiany trafiają do gałęzi `main` przez pull requesty, po jednym na wersję. Scala je właściciel repozytorium.
 - Opis pull requesta mówi, co sprawdzono, a czego nie.
-- CI uruchamia się tylko ręcznie: Actions > CI > Run workflow.
+- CI uruchamia się tylko ręcznie: Actions > CI > Run workflow. Pole `platform` wybiera Linux x86_64, Linux ARM64, prawdziwy
+  ROS 2 Jazzy (`ros2`), zbiory D4RL porównywane z oryginałem (`minari`) albo Windows. Maszyny GitHuba mają dostęp do
+  packages.ros.org i Hugging Face, którego może nie mieć środowisko programisty.
+- Wersja jest gotowa, gdy CI przeszło na wszystkich platformach.
+- MuJoCo przy niektórych błędach kończy cały proces, więc brak wiersza `runs` w wyniku testów oznacza przerwanie, a nie
+  sukces.
 
 ## VISUAL.md
 

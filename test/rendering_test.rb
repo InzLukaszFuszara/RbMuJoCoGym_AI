@@ -34,7 +34,7 @@ class RenderingTest < GymTest
         pairs = floats(blocks(env.render)).zip(floats(expected['blocks']))
         difference = pairs.map { |actual, original| (actual - original).abs }.max
 
-        # Inna wersja Mesa może zaokrąglać kolory inaczej. Na ARM64 różni się bardziej, więc CI tworzy tam własne wzorce.
+        # Inna wersja Mesa może zaokrąglać kolory inaczej. Na ARM64 różnice są większe, więc CI ma tam własne wzorce.
         assert_operator difference, :<=, expected['mode'] == 'rgb_array' ? 1.0 : 1e-3
       end
     end

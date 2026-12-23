@@ -7,6 +7,7 @@ Niewydana na rubygems.org.
 - Węzeł ROS 2 publikuje czas symulacji w `/clock` (`clock: true`) oraz obraz, głębię i `CameraInfo` (`camera_every:`).
 - `realtime:` wykonuje kroki w tempie zegara węzła, niezależnie od wiadomości z akcjami.
 - Przykład `examples/ros2_realtime_camera.rb` i `tools/replay_dataset.rb` do sprawdzania zbiorów Minari.
+- CI sprawdza Linux x86_64 i ARM64, Windows z Ruby MSVC, prawdziwy ROS 2 Jazzy i zbiory D4RL z serwera Minari.
 - Poprawka: OSMesa działa także bez zmiennej `MUJOCO_GL`, gdy nie ma EGL ani ekranu. Wcześniej MuJoCo kończył program.
 - Poprawka: użycie OSMesa razem z EGL, GLFW albo oknem w jednym procesie zgłasza `RenderingError`, a nie kończy programu.
 - Przykłady i testy korzystają z gema rbtorchrl_ai 1.0 z rubygems.org zamiast z repozytorium.

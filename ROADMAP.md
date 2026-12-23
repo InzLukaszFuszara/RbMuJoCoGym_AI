@@ -21,7 +21,7 @@ Każda wersja jest gotowa, gdy:
 | [0.6.0](#060--wielu-agentów) | Wielu agentów (MaMuJoCo) | gotowa |
 | [0.7.0](#070--obraz) | Obraz | gotowa |
 | [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | gotowa |
-| [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | planowana |
+| [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | gotowa |
 | [1.0.0](#100--stabilne-api) | Stabilne API | planowana |
 
 Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
@@ -84,11 +84,11 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
 ## 0.9.0 – ROS 2 i platformy
 
-- [ ] Odtworzenie prawdziwych zbiorów D4RL z serwera Minari
-- [ ] Testy z prawdziwym ROS 2 Jazzy i gemem rbros2
-- [ ] Czas symulacji w temacie `/clock` i obraz z kamery w `sensor_msgs/msg/Image`
-- [ ] Sterowanie w czasie rzeczywistym zegarem węzła
-- [ ] CI na Linuksie x86_64 i ARM64, sprawdzenie Windows i macOS
+- [x] Odtworzenie prawdziwych zbiorów D4RL z serwera Minari
+- [x] Testy z prawdziwym ROS 2 Jazzy i gemem rbros2
+- [x] Czas symulacji w temacie `/clock` i obraz z kamery w `sensor_msgs/msg/Image`
+- [x] Sterowanie w czasie rzeczywistym zegarem węzła
+- [x] CI na Linuksie x86_64 i ARM64 oraz na Windows; macOS dopiero, gdy obsłuży go rbtorch_ai
 
 ## 1.0.0 – stabilne API
 
