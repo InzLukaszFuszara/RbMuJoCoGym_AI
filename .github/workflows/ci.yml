@@ -115,8 +115,8 @@ jobs:
           LISTA
           exit $failed
 
-  # Ruby zbudowane przez MSVC, bo tylko takie obsługuje rbtorch_ai. Bez testów, które potrzebują rbtorchrl_ai, HDF5
-  # albo OpenGL.
+  # Ruby zbudowane przez MSVC, bo tylko takie obsługuje rbtorch_ai. Bez testów, które potrzebują HDF5 albo
+  # OpenGL.
   windows:
     name: Windows MSVC, Ruby 3.4
     if: contains(fromJSON('["all", "windows"]'), inputs.platform)
@@ -151,10 +151,10 @@ jobs:
           # Paczki Ruby MSVC nie mają certyfikatów CA.
           $env:SSL_CERT_FILE = (Get-Item 'C:\Program Files\Git\*\etc\ssl\cert.pem')[0].FullName
           ruby -v
-          ruby -S gem install --no-document ffi:1.17.4 minitest:5.27.0 rb_mujoco rbtorch_ai rbros2_emulator
+          ruby -S gem install --no-document ffi:1.17.4 minitest:5.27.0 rb_mujoco rbtorch_ai rbtorchrl_ai rbros2_emulator
       - name: Testy
         shell: pwsh
         run: |
-          $tests = 'core', 'engine', 'envs', 'multi_agent', 'random', 'reference', 'ros2', 'rotations', 'spaces', 'vector'
+          $tests = 'core', 'engine', 'envs', 'multi_agent', 'random', 'reference', 'ros2', 'rotations', 'spaces', 'torchrl', 'vector'
           $files = ($tests | ForEach-Object { "require './test/${_}_test'" }) -join '; '
           ruby -W0 -Ilib -Itest -e $files

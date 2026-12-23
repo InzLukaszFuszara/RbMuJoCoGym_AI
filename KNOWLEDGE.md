@@ -30,7 +30,7 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 - Zbiory danych (`require 'rbmujocogym_ai/datasets'`) korzystają z biblioteki systemowej libhdf5, a nie z kolejnego gema
   ani z Pythona. Reszta gema działa bez niej.
 - `rbtorchrl_ai` i `rbtransformersrl_ai` służą do uczenia w przykładach i testach. Nie są zależnościami gema.
-  `rbtransformersrl_ai` pochodzi z rubygems.org.
+  Oba pochodzą z rubygems.org.
 
 ### Zgodność z oryginałem
 

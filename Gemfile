@@ -8,8 +8,8 @@ gem 'minitest', '~> 5.20'
 gem 'rake', '~> 13.0'
 gem 'rubocop', '~> 1.93', require: false
 
-# Przykłady i testy połączeń. Gema rbtorchrl_ai nie ma jeszcze na rubygems.org.
-gem 'rbtorchrl_ai', git: 'https://github.com/InzLukaszFuszara/RbTorchRL_AI'
+# Przykłady i testy połączeń.
+gem 'rbtorchrl_ai', '~> 1.0'
 gem 'rbtransformersrl_ai', '~> 1.1'
 
 # Warstwa ROS 2 bez instalacji ROS 2. Prawdziwy ROS 2: ROS2=1 bundle install.

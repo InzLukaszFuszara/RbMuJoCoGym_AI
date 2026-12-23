@@ -229,12 +229,13 @@ zamyka okno. Środowisko działa potem dalej, już bez obrazu.
 jest rysowany na kopii stanu, więc obraz nie zmienia przebiegu symulacji.
 
 Zmienna `MUJOCO_GL` wybiera bibliotekę: `egl`, `glfw` albo `osmesa` (rysowanie na procesorze). Bez niej gem bierze pierwszą,
-która działa. Wszystkie wywołania `render` jednego środowiska muszą pochodzić z jednego wątku, a zasoby zwalnia `close`.
+która działa. Program może używać albo OSMesa, albo EGL, GLFW i okna, a ich połączenie w jednym procesie zgłasza
+`RenderingError`. Wszystkie wywołania `render` jednego środowiska muszą pochodzić z jednego wątku, a zasoby zwalnia `close`.
 
 ## Uczenie z RbTorchRL_AI
 
 `RbMuJoCoGymAI::TorchRL.wrap` zamienia środowisko na `EnvBase` z gema
-[rbtorchrl_ai](https://github.com/InzLukaszFuszara/RbTorchRL_AI). `Hindsight` dopisuje do epizodu kopie z celami, które
+[rbtorchrl_ai](https://rubygems.org/gems/rbtorchrl_ai). `Hindsight` dopisuje do epizodu kopie z celami, które
 zostały naprawdę osiągnięte (HER). Gem nie instaluje rbtorchrl_ai, więc dodaj go do swojego `Gemfile`.
 
 ```ruby
@@ -299,8 +300,8 @@ Przykład Adroit sam zbiera dane: szuka ruchu otwierającego drzwi metodą CEM i
 (`SEED`) zależy, ile to trwa. Zamiast tego przyjmuje też zbiór Minari:
 `ruby -Ilib examples/offline_adroit.rb 4000 D4RL/door/human-v2 AdroitHandDoor-v2`.
 
-Przykład GRPO korzysta z gema [rbtransformersrl_ai](https://rubygems.org/gems/rbtransformersrl_ai). Gema rbtorchrl_ai
-nie ma jeszcze na rubygems.org, więc `Gemfile` pobiera go z repozytorium.
+Przykład GRPO korzysta z gema [rbtransformersrl_ai](https://rubygems.org/gems/rbtransformersrl_ai), a pozostałe
+z [rbtorchrl_ai](https://rubygems.org/gems/rbtorchrl_ai).
 
 ## ROS 2 (opcjonalnie)
 
