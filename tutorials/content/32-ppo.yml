@@ -1,0 +1,152 @@
+id: ppo
+level: expert
+gems: [ rbtorchrl_ai ]
+title: { pl: PPO na własnym środowisku, en: PPO on your own environment }
+summary:
+  pl: Połącz własny model, wiele kopii i gotowego trenera PPO.
+  en: Combine your own model, many copies and a ready-made PPO trainer.
+steps:
+  - title: { pl: Zadanie, en: The task }
+    text:
+      pl: |
+        Wózek na szynie ma dojechać do wylosowanego punktu i tam stanąć. Klasę środowiska znasz z poziomu średnio zaawansowanego. Kara to odległość od celu.
+      en: |
+        A cart on a rail should drive to a randomly drawn point and stop there. You know this kind of environment class from the intermediate level. The penalty is the distance from the goal.
+    code: |
+      require 'rbmujocogym_ai/torchrl'
+
+      Gym = RbMuJoCoGymAI
+      Torch = RbTorchAI
+      RL = RbTorchRLAI
+
+      CART = <<~XML
+        <mujoco model="cart">
+          <option timestep="0.01"/>
+          <worldbody>
+            <body name="cart">
+              <joint name="slide" type="slide" axis="1 0 0" range="-1 1" limited="true" damping="0.5"/>
+              <geom type="box" size="0.1 0.06 0.05" mass="1"/>
+            </body>
+          </worldbody>
+          <actuator><motor joint="slide" gear="5" ctrlrange="-1 1" ctrllimited="true"/></actuator>
+        </mujoco>
+      XML
+
+      class CartEnv < Gym::Envs::MujocoEnv
+        def initialize
+          super(CART, frame_skip: 4, observation_size: 3)
+          @target = 0.0
+        end
+
+        def advance(action)
+          simulate(action_values(action))
+          [-(simulation.qpos[0] - @target).abs, false, false, {}]
+        end
+
+        def observation_values = [simulation.qpos[0], simulation.qvel[0], @target]
+
+        private
+
+        def reset_model
+          @target = np_random.uniform(-0.8, 0.8)
+          set_state([np_random.uniform(-0.8, 0.8)], [0.0])
+        end
+      end
+
+      Gym.register('Cart-v0', CartEnv, max_episode_steps: 100)
+      env = Gym.make('Cart-v0')
+      p Gym.check_env(env)
+      env.close
+    output: |
+      true
+  - title: { pl: Dwadzieścia wózków, en: Twenty carts }
+    text:
+      pl: |
+        PPO uczy się tylko na świeżych danych, więc potrzebuje ich dużo. `wrap_vector` zamienia 20 kopii na jedno środowisko z wymiarem wsadu. Końcami epizodów zajmuje się tu `rbtorchrl_ai`, dlatego `autoreset` jest wyłączony. `at_exit` zatrzymuje wątki kopii na końcu programu.
+      en: |
+        PPO learns only from fresh data, so it needs a lot of it. `wrap_vector` turns 20 copies into one environment with a batch dimension. Here `rbtorchrl_ai` takes care of the ends of episodes, which is why `autoreset` is disabled. `at_exit` stops the threads of the copies at the end of the program.
+    code: |
+      Torch.manual_seed(0)
+      Torch.set_num_threads(1)
+
+      def make_carts(seed)
+        source = Gym.make_vec('Cart-v0', 20, autoreset: :disabled)
+        at_exit { source.close }
+        Gym::TorchRL.wrap_vector(source, seed: seed)
+      end
+
+      carts = make_carts(0)
+      p carts.batch_size
+      p carts.rollout(10)[:observation].sizes
+    output: |
+      [20]
+      [20, 10, 3]
+  - title: { pl: Sieci i strata, en: Networks and loss }
+    text:
+      pl: |
+        Aktor zwraca średnią i odchylenie akcji, a krytyk przewiduje sumę przyszłych nagród. `ClipPPOLoss` ogranicza, jak bardzo polityka może się zmienić w jednej aktualizacji. To dzięki temu PPO rzadko się psuje.
+      en: |
+        The actor returns the mean and deviation of the action, and the critic predicts the sum of future rewards. `ClipPPOLoss` limits how much the policy may change in one update. This is why PPO rarely breaks down.
+    code: |
+      def network(outputs)
+        RL::Modules::MLP.new(in_features: 3, out_features: outputs, num_cells: [32, 32], activation: :tanh)
+      end
+
+      parameters = RL::Modules::TensorDictModule.new(
+        RL::Modules::Sequential.new(network(2), RL::Modules::NormalParamExtractor.new),
+        in_keys: [:observation], out_keys: %i[loc scale]
+      )
+      actor = RL::Modules::ProbabilisticActor.new(
+        parameters, in_keys: %i[loc scale], return_log_prob: true,
+                    distribution_class: RL::Modules::Distributions::TanhNormal,
+                    distribution_options: { low: -1.0, high: 1.0 }
+      )
+      critic = RL::Modules::ValueOperator.new(network(1), in_keys: [:observation])
+      loss = RL::Objectives::ClipPPOLoss.new(actor, critic, normalize_advantage: true)
+      p loss.parameters.sum(&:numel)
+    output: |
+      2467
+  - title: { pl: Trener, en: The trainer }
+    text:
+      pl: |
+        `Trainer` łączy wszystko: `Collector` zbiera po 2000 kroków, `GAE` liczy, o ile akcja była lepsza od oczekiwań krytyka, a bufor dzieli dane na porcje po 250. Razem 40 000 kroków, około 5 sekund.
+      en: |
+        The `Trainer` ties everything together: a `Collector` collects 2000 steps at a time, `GAE` computes how much better an action was than the critic expected, and the buffer splits the data into batches of 250. In total 40,000 steps, about
+        5 seconds.
+    code: |
+      final_distance = lambda do
+        Torch::NoGradGuard.new do
+          RL::Modules.with_exploration_type(:deterministic) do
+            last = make_carts(1000).rollout(100, policy: actor)[:next, :observation].select(1, -1)
+            (last.select(1, 0) - last.select(1, 2)).abs.mean.item
+          end
+        end
+      end
+
+      before = final_distance.call
+      RL::Trainers::Trainer.new(
+        collector: RL::Collectors::Collector.new(carts, actor, frames_per_batch: 2000, total_frames: 40_000),
+        loss: loss, optim_steps: 40, clear_buffer: true, clip_grad_norm: 0.5,
+        replay_buffer: RL::Data::ReplayBuffer.new(storage: RL::Data::LazyTensorStorage.new(2000), batch_size: 250,
+                                                  sampler: RL::Data::SamplerWithoutReplacement.new),
+        optimizer: Torch::Optim::Adam.new(loss.parameters, lr: 1e-3),
+        preprocess: RL::Objectives::GAE.new(gamma: 0.98, lmbda: 0.95, value_network: critic)
+      ).train
+      after = final_distance.call
+      p before > 0.3
+      p after < 0.1
+    output: |
+      true
+      true
+exercise:
+  text:
+    pl: |
+      Użyj nauczonej polityki poza trenerem: podaj aktorowi stan „wózek w -0.5, prędkość 0, cel w 0.5” i sprawdź, że siła jest dodatnia, czyli skierowana w prawo.
+    en: |
+      Use the trained policy outside of the trainer: give the actor the state "cart at -0.5, speed 0, goal at 0.5" and check that the force is positive, that is directed to the right.
+  code: |
+    state = RL::TensorDict.new({ observation: Torch.tensor([[-0.5, 0.0, 0.5]]) }, [1])
+    action = RL::Modules.with_exploration_type(:deterministic) { actor.call(state)[:action] }
+    p action.item.positive?
+  output: |
+    true

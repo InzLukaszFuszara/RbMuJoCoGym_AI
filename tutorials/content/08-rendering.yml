@@ -1,0 +1,92 @@
+id: rendering
+level: basic
+title: { pl: Zobacz robota, en: See the robot }
+summary:
+  pl: Narysuj symulację i zapisz obraz do pliku PNG.
+  en: Draw the simulation and save the picture to a PNG file.
+steps:
+  - title: { pl: Włącz rysowanie, en: Turn on drawing }
+    text:
+      pl: |
+        Tryb `rgb_array` rysuje obraz w pamięci, bez okna, więc działa także na serwerze. Podajemy go w `make` razem z rozmiarem.
+        `render` zwraca tensor o wymiarach: wysokość, szerokość i trzy kolory.
+      en: |
+        The `rgb_array` mode draws the picture in memory, without a window, so it also works on a server. We pass it to `make`
+        together with the size. `render` returns a tensor with these dimensions: height, width and three colors.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('FetchPickAndPlace-v4', render_mode: 'rgb_array', width: 480, height: 360)
+      env.reset(seed: 3)
+      image = env.render
+      p image.sizes
+      p image.dtype
+    output: |
+      [360, 480, 3]
+      :uint8
+  - title: { pl: Zapisz plik PNG, en: Save a PNG file }
+    text:
+      pl: |
+        `save_png` zapisuje obraz w bieżącym katalogu. Otwórz go dowolną przeglądarką zdjęć. Czerwona kula to cel, do którego robot
+        ma przenieść klocek.
+      en: |
+        `save_png` writes the picture to the current directory. Open it with any image viewer. The red ball is the goal to which the
+        robot should carry the block.
+    code: |
+      Gym::Rendering.save_png(image, 'fetch.png')
+      p File.exist?('fetch.png')
+    image:
+      file: fetch.png
+      alt: { pl: Ramię Fetch nad stołem z klockiem i czerwonym celem, en: The Fetch arm above a table with a block and a red goal }
+    output: |
+      true
+  - title: { pl: Obraz po ruchu, en: The picture after a move }
+    text:
+      pl: |
+        `render` rysuje bieżący stan i niczego w symulacji nie zmienia. Po dziesięciu krokach w bok obraz jest inny, a dwa obrazy tego
+        samego stanu są identyczne.
+      en: |
+        `render` draws the current state and changes nothing in the simulation. After ten steps to the side the picture is different,
+        while two pictures of the same state are identical.
+    code: |
+      10.times { env.step([0.0, 1.0, 0.0, 0.0]) }
+      moved = env.render
+      p RbTorchAI.equal(image, moved)
+      p RbTorchAI.equal(moved, env.render)
+      env.close
+    output: |
+      false
+      true
+  - title: { pl: Obraz głębi, en: A depth image }
+    text:
+      pl: |
+        Tryb `depth_array` zamiast kolorów podaje, jak daleko od kamery jest każdy punkt: od 0 (blisko) do 1 (daleko). Tak widzą
+        kamery głębi, w które wyposaża się roboty.
+      en: |
+        Instead of colors the `depth_array` mode gives the distance of every point from the camera: from 0 (near) to 1 (far). This is
+        what the depth cameras mounted on robots see.
+    code: |
+      depth_env = Gym.make('FetchPickAndPlace-v4', render_mode: 'depth_array', width: 64, height: 48)
+      depth_env.reset(seed: 3)
+      depth = depth_env.render
+      p depth.sizes
+      p depth.min.item >= 0.0 && depth.max.item <= 1.0
+      depth_env.close
+    output: |
+      [48, 64]
+      true
+exercise:
+  text:
+    pl: Zapisz obraz mrówki `Ant-v5` o rozmiarze 200 x 200 do pliku `ant.png` i wypisz rozmiar tensora.
+    en: Save a 200 x 200 picture of the `Ant-v5` ant to the file `ant.png` and print the size of the tensor.
+  code: |
+    ant = Gym.make('Ant-v5', render_mode: 'rgb_array', width: 200, height: 200)
+    ant.reset(seed: 0)
+    picture = ant.render
+    Gym::Rendering.save_png(picture, 'ant.png')
+    p picture.sizes
+    ant.close
+  output: |
+    [200, 200, 3]

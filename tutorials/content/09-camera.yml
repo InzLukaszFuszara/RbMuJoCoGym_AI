@@ -1,0 +1,104 @@
+id: camera
+level: basic
+title: { pl: Ustaw kamerę, en: Set up the camera }
+summary:
+  pl: Zmień odległość, kąt i cel kamery albo użyj kamery zapisanej w modelu.
+  en: Change the distance, angle and target of the camera, or use a camera stored in the model.
+steps:
+  - title: { pl: Kamera swobodna, en: The free camera }
+    text:
+      pl: |
+        Kamera krąży wokół punktu `lookat`. `distance` to odległość w metrach, `azimuth` obrót wokół osi pionowej, a `elevation` kąt
+        w górę lub w dół, oba w stopniach. Wartość -90 to widok z góry.
+      en: |
+        The camera orbits the `lookat` point. `distance` is the distance in meters, `azimuth` the rotation around the vertical axis
+        and `elevation` the angle up or down, both in degrees. A value of -90 is a view from above.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      def snapshot(id, file, **options)
+        env = Gym.make(id, render_mode: 'rgb_array', width: 480, height: 360, **options)
+        env.reset(seed: 2)
+        image = env.render
+        Gym::Rendering.save_png(image, file)
+        puts "#{file}: #{image.sizes}"
+        image
+      ensure
+        env&.close
+      end
+
+      camera = { distance: 9.0, azimuth: 90.0, elevation: -90.0, lookat: [0.0, 0.0, 0.0] }
+      snapshot('PointMaze_UMaze-v3', 'maze.png', default_camera_config: camera)
+    image:
+      file: maze.png
+      alt: { pl: Labirynt w kształcie litery U widziany z góry, en: The U-shaped maze seen from above }
+    output: |
+      maze.png: [360, 480, 3]
+  - title: { pl: Zbliżenie, en: A close-up }
+    text:
+      pl: |
+        Wystarczy podać ustawienia, które chcesz zmienić. Pozostałe zostają takie, jakie dobrano do środowiska. Tutaj zbliżamy się do
+        dłoni Shadow Hand.
+      en: |
+        It is enough to give the settings you want to change. The others stay as chosen for the environment. Here we move closer to
+        the Shadow Hand.
+    code: |
+      snapshot('HandManipulateBlock-v1', 'hand.png', default_camera_config: { distance: 0.5 })
+    image:
+      file: hand.png
+      alt: { pl: Dłoń Shadow Hand z kolorowym klockiem, en: The Shadow Hand holding a colorful block }
+    output: |
+      hand.png: [360, 480, 3]
+  - title: { pl: Kamera z modelu, en: A camera from the model }
+    text:
+      pl: |
+        Model może mieć własne kamery, np. zamontowaną na robocie. Ich nazwy podaje `simulation.names(:camera)`, a wybiera je opcja
+        `camera_name`. Kamera `track` podąża za robotem.
+      en: |
+        A model can have its own cameras, for example one mounted on the robot. `simulation.names(:camera)` lists their names, and the
+        `camera_name` option selects one. The `track` camera follows the robot.
+    code: |
+      walker = Gym.make('Walker2d-v5')
+      p walker.unwrapped.simulation.names(:camera)
+      walker.close
+      snapshot('Walker2d-v5', 'walker.png', camera_name: 'track')
+    image:
+      file: walker.png
+      alt: { pl: Dwunożny robot Walker2d z boku, en: The two-legged Walker2d robot from the side }
+    output: |
+      ["track"]
+      walker.png: [360, 480, 3]
+  - title: { pl: Okno na żywo, en: A live window }
+    text:
+      pl: |
+        Na komputerze z ekranem tryb `human` otwiera okno i rysuje w nim każdy krok. Myszą obracasz i przesuwasz kamerę, kółkiem
+        przybliżasz, Tab zmienia kamerę, a Esc zamyka okno. Ten kod otwiera je tylko wtedy, gdy uruchomisz program z argumentem
+        `window`: `ruby camera.rb window`.
+      en: |
+        On a computer with a screen the `human` mode opens a window and draws every step in it. Use the mouse to rotate and move the
+        camera and the wheel to zoom, Tab changes the camera, and Esc closes the window. This code opens it only when you run the
+        program with the `window` argument: `ruby camera.rb window`.
+    code: |
+      if ARGV.include?('window')
+        env = Gym.make('Ant-v5', render_mode: 'human')
+        env.reset(seed: 0)
+        200.times { env.step(env.action_space.sample) }
+        env.close
+      end
+exercise:
+  text:
+    pl: |
+      Zrób dwa zdjęcia tego samego wahadła `InvertedDoublePendulum-v5`: z odległości 3 i 6 metrów. Sprawdź, że obrazy się różnią.
+    en: |
+      Take two pictures of the same `InvertedDoublePendulum-v5` pendulum: from 3 and from 6 meters. Check that they are different.
+  code: |
+    pictures = [3.0, 6.0].map do |distance|
+      snapshot('InvertedDoublePendulum-v5', "pendulum_#{distance.to_i}.png", default_camera_config: { distance: distance })
+    end
+    p RbTorchAI.equal(*pictures)
+  output: |
+    pendulum_3.png: [360, 480, 3]
+    pendulum_6.png: [360, 480, 3]
+    false

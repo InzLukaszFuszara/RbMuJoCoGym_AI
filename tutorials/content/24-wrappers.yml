@@ -1,0 +1,160 @@
+id: wrappers
+level: intermediate
+title: { pl: Nakładki, en: Wrappers }
+summary:
+  pl: Zmień akcje, nagrody i obserwacje gotowego środowiska bez ruszania jego kodu.
+  en: Change the actions, rewards and observations of a ready environment without touching its code.
+steps:
+  - title: { pl: Powtarzanie akcji, en: Repeating actions }
+    text:
+      pl: |
+        Nakładka to klasa z `Wrappers::Wrapper`, która trzyma środowisko w `env` i zmienia wybrane metody. Wszystkie inne przekazuje dalej. Ta wykonuje każdą akcję kilka razy
+        i sumuje nagrody. Polityka podejmuje wtedy decyzje rzadziej, co ułatwia uczenie.
+      en: |
+        A wrapper is a subclass of `Wrappers::Wrapper` that keeps the environment in `env` and changes selected methods. It passes all others on. This one performs every action
+        several times and adds up the rewards. The policy then makes decisions less often, which makes learning easier.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      class ActionRepeat < Gym::Wrappers::Wrapper
+        def initialize(env, times)
+          super(env)
+          @times = times
+        end
+
+        def step(action)
+          total = 0.0
+          result = nil
+          @times.times do
+            result = env.step(action)
+            total += result[1]
+            break if result[2] || result[3]
+          end
+          result[1] = total
+          result
+        end
+      end
+
+      env = ActionRepeat.new(Gym.make('FetchReach-v4'), 5)
+      env.reset(seed: 0)
+      p env.step([0.0] * 4)[1]
+      p env.elapsed_steps
+    output: |
+      -5.0
+      5
+  - title: { pl: Kształtowanie nagrody, en: Reward shaping }
+    text:
+      pl: |
+        Nagroda rzadka nic nie mówi, dopóki robot nie trafi. Ta nakładka dodaje małą premię za każde zbliżenie się do celu. Pamięta poprzednią odległość, więc musi ją ustawić
+        także w `reset`.
+      en: |
+        A sparse reward says nothing until the robot reaches the goal. This wrapper adds a small bonus for every move closer to the goal. It remembers the previous distance, so it has
+        to set it in `reset` as well.
+    code: |
+      class ProgressBonus < Gym::Wrappers::Wrapper
+        def reset(seed: nil, options: nil)
+          env.reset(seed: seed, options: options).tap { |observation, _info| @distance = distance(observation) }
+        end
+
+        def step(action)
+          observation, reward, *rest = env.step(action)
+          previous = @distance
+          @distance = distance(observation)
+          [observation, reward + (10.0 * (previous - @distance)), *rest]
+        end
+
+        private
+
+        def distance(observation) = Gym::Tensors.distance(observation[:achieved_goal], observation[:desired_goal])
+      end
+
+      shaped = ProgressBonus.new(Gym.make('FetchReach-v4'))
+      observation, = shaped.reset(seed: 3)
+      offset = (observation[:desired_goal] - observation[:achieved_goal]) * 10.0
+      towards = [*Gym::Tensors.floats(offset), 0.0]
+      p shaped.step(towards)[1] > -1.0
+      p shaped.step(towards.map(&:-@))[1] < -1.0
+    output: |
+      true
+      true
+  - title: { pl: Zmiana obserwacji, en: Changing the observation }
+    text:
+      pl: |
+        Gdy zmieniasz obserwację, zmień też `observation_space`, bo z niej korzystają sieci i `check_env`. Tutaj zamiast `Hash` środowisko zwraca jeden wektor: stan i przesunięcie do celu.
+      en: |
+        When you change the observation, change `observation_space` too, because networks and `check_env` rely on it. Here, instead of a `Hash`, the environment returns one vector: the state
+        and the offset to the goal.
+    code: |
+      class FlatGoal < Gym::Wrappers::Wrapper
+        attr_reader :observation_space
+
+        def initialize(env)
+          super
+          size = env.observation_space[:observation].shape.first + env.observation_space[:desired_goal].shape.first
+          @observation_space = Gym::Spaces::Box.new(-Float::INFINITY, Float::INFINITY, shape: [size])
+        end
+
+        def reset(seed: nil, options: nil)
+          observation, info = env.reset(seed: seed, options: options)
+          [flatten(observation), info]
+        end
+
+        def step(action)
+          observation, *rest = env.step(action)
+          [flatten(observation), *rest]
+        end
+
+        private
+
+        def flatten(observation)
+          RbTorchAI.cat([observation[:observation], observation[:desired_goal] - observation[:achieved_goal]], 0)
+        end
+      end
+
+      flat = FlatGoal.new(Gym.make('FetchReach-v4'))
+      p flat.observation_space.shape
+      p flat.reset(seed: 0).first.sizes
+    output: |
+      [13]
+      [13]
+  - title: { pl: Składanie, en: Stacking }
+    text:
+      pl: |
+        Nakładki można nakładać na siebie. Działają od środka: najpierw premia, potem powtarzanie, na końcu spłaszczenie. `unwrapped` zwraca samo środowisko.
+      en: |
+        Wrappers can be stacked. They work from the inside out: first the bonus, then the repetition, and finally the flattening. `unwrapped` returns the bare environment.
+    code: |
+      stacked = FlatGoal.new(ActionRepeat.new(ProgressBonus.new(Gym.make('FetchReach-v4')), 2))
+      stacked.reset(seed: 0)
+      observation, reward, = stacked.step([0.0] * 4)
+      p observation.sizes
+      p reward.round(1)
+      p stacked.unwrapped.class
+      [env, shaped, flat, stacked].each(&:close)
+    output: |
+      [13]
+      -2.0
+      RbMuJoCoGymAI::Envs::FetchReachEnv
+exercise:
+  text:
+    pl: |
+      Napisz nakładkę `NoisyAction`, która dodaje do każdej liczby akcji szum z rozkładu normalnego o odchyleniu 0,1 (`np_random.normal`). Sprawdź, że chwytak rusza się także przy akcji
+      zerowej: porównaj jego położenie po 5 krokach z początkowym.
+    en: |
+      Write a `NoisyAction` wrapper that adds normally distributed noise with deviation 0.1 (`np_random.normal`) to every number of the action. Check that the gripper moves even with a zero
+      action: compare its position after 5 steps with the initial one.
+  code: |
+    class NoisyAction < Gym::Wrappers::Wrapper
+      def step(action) = env.step(action.map { |value| value + env.np_random.normal(0.0, 0.1) })
+    end
+
+    noisy = NoisyAction.new(Gym.make('FetchReach-v4'))
+    observation, = noisy.reset(seed: 0)
+    start = observation[:achieved_goal]
+    5.times { observation, = noisy.step([0.0] * 4) }
+    p Gym::Tensors.distance(start, observation[:achieved_goal]) > 0.002
+    noisy.close
+  output: |
+    true

@@ -1,0 +1,115 @@
+id: vector-environments
+level: intermediate
+title: { pl: Wiele kopii naraz, en: Many copies at once }
+summary:
+  pl: Zbieraj dane z ośmiu robotów jednocześnie i zrozum, co się dzieje na końcu epizodu.
+  en: Collect data from eight robots at the same time and understand what happens when an episode ends.
+steps:
+  - title: { pl: Wsad obserwacji, en: A batch of observations }
+    text:
+      pl: |
+        `make_vec` tworzy kilka kopii środowiska. Kroki symulacji liczą się razem na wielu wątkach, a wyniki mają nowy pierwszy wymiar: numer kopii. Z ziarnem 0
+        kolejne kopie dostają ziarna 0, 1, 2 i tak dalej.
+
+        Kopie mają własne wątki, które trzeba zatrzymać przed końcem programu, bo inaczej Ruby może zakończyć się awarią. Dlatego zawsze wywołuj `close`; `at_exit` robi to nawet wtedy, gdy
+        program przerwie błąd.
+      en: |
+        `make_vec` creates several copies of an environment. The simulation steps are computed together on many threads, and the results have a new first dimension:
+        the number of the copy. With seed 0 the copies get the seeds 0, 1, 2 and so on.
+
+        The copies have their own threads, which must be stopped before the program ends; otherwise Ruby may crash while exiting. This is why you should always call `close`; `at_exit` does it
+        even when an error interrupts the program.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      envs = Gym.make_vec('FetchReach-v4', 8)
+      at_exit { envs.close }
+      observations, infos = envs.reset(seed: 0)
+      observations.each { |name, tensor| puts "#{name}: #{tensor.sizes}" }
+      p infos.size
+    output: |
+      observation: [8, 10]
+      achieved_goal: [8, 3]
+      desired_goal: [8, 3]
+      8
+  - title: { pl: Jeden wzór dla wszystkich, en: One formula for all }
+    text:
+      pl: |
+        Regulator liczony na tensorach działa bez zmian dla całego wsadu. Do przesunięć [8, 3] dopisujemy kolumnę zer, czyli rozwarcie palców.
+      en: |
+        A controller computed on tensors works unchanged for the whole batch. We append a column of zeros, the opening of the fingers, to the offsets [8, 3].
+    code: |
+      infos = nil
+      20.times do
+        offsets = (observations[:desired_goal] - observations[:achieved_goal]) * 10.0
+        actions = RbTorchAI.cat([offsets, RbTorchAI.zeros([8, 1], dtype: :float64)], 1)
+        observations, _rewards, _terminated, _truncated, infos = envs.step(actions)
+      end
+      p infos.count { |info| info[:is_success] }
+      envs.close
+    output: |
+      8
+  - title: { pl: Te same wyniki co osobno, en: The same results as separately }
+    text:
+      pl: |
+        Wątki przyspieszają obliczenia, ale nie zmieniają wyniku. Trzecia kopia zachowuje się dokładnie tak jak osobne środowisko z ziarnem 2.
+      en: |
+        Threads make the computation faster but do not change the result. The third copy behaves exactly like a separate environment with seed 2.
+    code: |
+      action = [0.5, -0.5, 0.2, 0.0]
+      batch = Gym.make_vec('FetchReach-v4', 4)
+      batch.reset(seed: 0)
+      single = Gym.make('FetchReach-v4')
+      single.reset(seed: 2)
+      from_batch = from_single = nil
+      10.times do
+        from_batch, = batch.step([action] * 4)
+        from_single, = single.step(action)
+      end
+      p RbTorchAI.equal(from_batch[:observation][2], from_single[:observation])
+      [batch, single].each(&:close)
+    output: |
+      true
+  - title: { pl: Koniec epizodu, en: The end of an episode }
+    text:
+      pl: |
+        Kopie kończą epizody w różnych chwilach. Opcja `autoreset` mówi, co wtedy zrobić. Przy `:next_step` (domyślnie) następny krok pomija akcję i zaczyna nowy epizod.
+        Przy `:same_step` ten sam krok zwraca już nowy początek, a ostatnia obserwacja starego epizodu jest w `info[:final_observation]`.
+      en: |
+        Copies end their episodes at different moments. The `autoreset` option says what to do then. With `:next_step` (the default) the next step skips the action and starts
+        a new episode. With `:same_step` the same step already returns the new start, and the last observation of the old episode is in `info[:final_observation]`.
+    code: |
+      short = Gym.make_vec('InvertedPendulum-v5', 2, autoreset: :same_step, max_episode_steps: 3)
+      short.reset(seed: 0)
+      3.times do |step|
+        _, _, _, truncated, infos = short.step([[0.0], [0.0]])
+        puts "#{step + 1}: truncated #{truncated.any.item}, final #{infos.all? { |info| info.key?(:final_observation) }}"
+      end
+      short.close
+    output: |
+      1: truncated false, final false
+      2: truncated false, final false
+      3: truncated true, final true
+exercise:
+  text:
+    pl: |
+      Zbierz 100 kroków z 4 mrówek `Ant-v5` z losowymi akcjami (`envs.sample_actions`) i policz, ile razem kroków wykonałeś i ile liczb ma jeden wsad obserwacji.
+    en: |
+      Collect 100 steps from 4 `Ant-v5` ants with random actions (`envs.sample_actions`), and compute how many steps you made in total and how many numbers one batch of
+      observations has.
+  code: |
+    ants = Gym.make_vec('Ant-v5', 4)
+    observations, = ants.reset(seed: 0)
+    steps = 0
+    100.times do
+      observations, = ants.step(ants.sample_actions)
+      steps += ants.num_envs
+    end
+    p steps
+    p observations.numel
+    ants.close
+  output: |
+    400
+    420

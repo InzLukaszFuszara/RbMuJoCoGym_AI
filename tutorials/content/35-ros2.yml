@@ -1,0 +1,113 @@
+id: ros2
+level: expert
+gems: [ rbros2_emulator ]
+title: { pl: Symulacja jako robot ROS 2, en: The simulation as a ROS 2 robot }
+summary:
+  pl: Udostępnij środowisko w sieci ROS 2 i steruj nim z osobnego węzła przez tematy.
+  en: Expose an environment on a ROS 2 network and control it from a separate node through topics.
+steps:
+  - title: { pl: Węzeł środowiska, en: The environment node }
+    text:
+      pl: |
+        ROS 2 to standard, w którym programy robota (węzły) wymieniają wiadomości przez nazwane tematy. `EnvNode` wystawia środowisko jako taki robot: słucha akcji i publikuje obserwacje.
+
+        Emulator działa bez instalacji ROS 2, a wymaga Ruby 3.2. Na komputerze z prawdziwym ROS 2 ten sam kod zadziała z gemem `rbros2` i zmienną `RBROS2_BACKEND=ros2`.
+      en: |
+        ROS 2 is a standard in which the programs of a robot (nodes) exchange messages through named topics. `EnvNode` exposes an environment as such a robot: it listens for actions and publishes observations.
+
+        The emulator works without a ROS 2 installation and needs Ruby 3.2. On a computer with real ROS 2 the same code works with the `rbros2` gem and the variable `RBROS2_BACKEND=ros2`.
+    code: |
+      ENV['RBROS2_BACKEND'] ||= 'emulator'
+      require 'rbmujocogym_ai/ros2'
+
+      Gym = RbMuJoCoGymAI
+      ARRAY = Gym::Ros2::EnvNode::ARRAY
+
+      RbROS2.init
+      server = Gym::Ros2::EnvNode.new(Gym.make('FetchReach-v4', max_episode_steps: false), seed: 0)
+      p server.env.action_space.shape
+    output: |
+      [4]
+  - title: { pl: Węzeł regulatora, en: The controller node }
+    text:
+      pl: |
+        Drugi węzeł nie zna symulacji, tylko nazwy tematów. Subskrybuje położenie chwytaka i cel, a wysyła akcje. Tak samo wyglądałby program dla prawdziwego ramienia.
+
+        `spin_some` dostarcza wiadomości, które już przyszły, i od razu wraca.
+      en: |
+        The second node does not know the simulation, only the names of topics. It subscribes to the position of the gripper and the goal, and sends actions. A program for a real arm would look the same.
+
+        `spin_some` delivers messages that have already arrived and returns immediately.
+    code: |
+      controller = RbROS2::Node.new('controller')
+      actions = controller.create_publisher(ARRAY, '/rbmujocogym/action', 10)
+      state = {}
+      subscriptions = %i[achieved_goal desired_goal].map do |name|
+        controller.create_subscription(ARRAY, "/rbmujocogym/#{name}", 10) { |message| state[name] = message.data.to_a }
+      end
+
+      executor = RbROS2::Executors::SingleThreadedExecutor.new
+      [server.node, controller].each { |node| executor.add_node(node) }
+      p subscriptions.size
+    output: |
+      2
+  - title: { pl: Połączenie, en: The connection }
+    text:
+      pl: |
+        W ROS 2 węzły odnajdują się w tle, a wiadomości wysłane wcześniej przepadają. Dlatego powtarzamy `reset`, aż regulator dostanie obie wiadomości.
+      en: |
+        In ROS 2 nodes discover each other in the background, and messages sent earlier are lost. This is why we repeat `reset` until the controller gets both messages.
+    code: |
+      deadline = Time.now + 30
+      until state.size == 2 || Time.now > deadline
+        server.reset(seed: 0)
+        sleep 0.02
+        10.times { executor.spin_some }
+      end
+      state.sort.each { |name, values| puts "#{name}: #{values.size}" }
+      distance = -> { Gym::Tensors.distance(state[:achieved_goal], state[:desired_goal]) }
+      start = distance.call
+      p start > 0.05
+    output: |
+      achieved_goal: 3
+      desired_goal: 3
+      true
+  - title: { pl: Pętla sterowania, en: The control loop }
+    text:
+      pl: |
+        Regulator publikuje akcję, a środowisko wykonuje krok i odsyła nowe położenie. Czekamy na odpowiedź, zanim wyślemy następną akcję. Po 30 krokach chwytak jest w celu.
+      en: |
+        The controller publishes an action, and the environment takes a step and sends back the new position. We wait for the answer before sending the next action. After 30 steps the gripper is at the goal.
+    code: |
+      30.times do
+        offset = state[:desired_goal].zip(state.delete(:achieved_goal)).map { |goal, current| 10.0 * (goal - current) }
+        actions.publish(actions.message_type.new(data: [*offset.map { |value| value.clamp(-1.0, 1.0) }, 0.0]))
+        executor.spin_some until state.key?(:achieved_goal) || Time.now > deadline
+      end
+      p distance.call < 0.05
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Węzeł publikuje też temat `joint_states` typu `sensor_msgs/msg/JointState`, z którego korzystają narzędzia ROS 2. Zasubskrybuj go, wywołaj `server.reset` i sprawdź, że liczba nazw stawów jest taka sama jak liczba położeń. Na koniec
+      zamknij środowisko i ROS 2.
+    en: |
+      The node also publishes the `joint_states` topic of type `sensor_msgs/msg/JointState`, used by ROS 2 tools. Subscribe to it, call `server.reset` and check that the number of joint names equals the number of positions. At the end close
+      the environment and ROS 2.
+  code: |
+    joints = nil
+    subscriptions << controller.create_subscription('sensor_msgs/msg/JointState', '/joint_states', 10) do |message|
+      joints = message
+    end
+    deadline = Time.now + 30
+    until joints || Time.now > deadline
+      server.reset
+      sleep 0.02
+      10.times { executor.spin_some }
+    end
+    p joints.name.size == joints.position.size
+    server.env.close
+    RbROS2.shutdown
+  output: |
+    true

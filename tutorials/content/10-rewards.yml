@@ -1,0 +1,103 @@
+id: rewards
+level: basic
+title: { pl: Nagroda rzadka i gęsta, en: Sparse and dense rewards }
+summary:
+  pl: Zobacz, jak środowisko ocenia robota, i policz nagrodę samodzielnie.
+  en: See how an environment judges the robot, and compute the reward yourself.
+steps:
+  - title: { pl: Dwa rodzaje nagrody, en: Two kinds of reward }
+    text:
+      pl: |
+        Nagroda rzadka mówi tylko, czy cel jest osiągnięty: 0, gdy tak, i -1, gdy nie. Gęsta to odległość od celu ze znakiem minus,
+        więc rośnie z każdym krokiem w dobrą stronę. Środowisko z nagrodą gęstą ma w nazwie `Dense`.
+      en: |
+        A sparse reward only says whether the goal is reached: 0 if it is and -1 if it is not. A dense one is the negative distance
+        from the goal, so it grows with every step in the right direction. An environment with a dense reward has `Dense` in its name.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      %w[FetchReach-v4 FetchReachDense-v4].each do |id|
+        env = Gym.make(id)
+        observation, = env.reset(seed: 5)
+        rewards = Array.new(8) do
+          offset = observation[:desired_goal] - observation[:achieved_goal]
+          observation, reward, = env.step([*Gym::Tensors.floats(offset * 10.0), 0.0])
+          reward.round(2)
+        end
+        puts "#{id}: #{rewards.join(' ')}"
+        env.close
+      end
+    output: |
+      FetchReach-v4: -1.0 -1.0 0.0 0.0 0.0 0.0 0.0 0.0
+      FetchReachDense-v4: -0.09 -0.06 -0.04 -0.03 -0.02 -0.01 -0.01 -0.01
+  - title: { pl: Policz nagrodę sam, en: Compute the reward yourself }
+    text:
+      pl: |
+        `compute_reward` liczy nagrodę dla dowolnego położenia i celu, bez ruszania robotem. Chwytak oddalony o 3 cm mieści się
+        w progu 5 cm, a oddalony o 10 cm już nie.
+      en: |
+        `compute_reward` computes the reward for any position and goal, without moving the robot. A gripper 3 cm away is within the
+        5 cm threshold, and one 10 cm away is not.
+    code: |
+      env = Gym.make('FetchReach-v4')
+      goal = [1.3, 0.7, 0.5]
+      p env.distance_threshold
+      p env.compute_reward([1.33, 0.7, 0.5], goal)
+      p env.compute_reward([1.4, 0.7, 0.5], goal)
+    output: |
+      0.05
+      0.0
+      -1.0
+  - title: { pl: Wiele celów naraz, en: Many goals at once }
+    text:
+      pl: |
+        Zamiast jednego celu możesz podać tensor z wieloma wierszami. Wynik to tensor z nagrodą dla każdego wiersza. Korzysta z tego
+        uczenie, które ocenia ten sam ruch względem różnych celów.
+      en: |
+        Instead of one goal you can pass a tensor with many rows. The result is a tensor with a reward for each row. This is used by
+        learning methods that judge the same move against different goals.
+    code: |
+      achieved = RbTorchAI.tensor([[1.30, 0.7, 0.5], [1.33, 0.7, 0.5], [1.50, 0.7, 0.5]], dtype: :float64)
+      desired = RbTorchAI.tensor([goal, goal, goal], dtype: :float64)
+      p Gym::Tensors.floats(env.compute_reward(achieved, desired))
+      env.close
+    output: |
+      [0.0, 0.0, -1.0]
+  - title: { pl: Składniki nagrody, en: Parts of the reward }
+    text:
+      pl: |
+        Roboty, które mają biegać, dostają nagrodę złożoną z kilku części. `info` podaje każdą osobno: za ruch do przodu i za
+        stanie na nogach oraz kary za użytą siłę i za uderzenia. Ich suma to nagroda z `step`.
+      en: |
+        Robots that are supposed to run get a reward made of several parts. `info` gives each one separately: for moving forward and for
+        staying upright, and penalties for the force used and for impacts. Their sum is the reward from `step`.
+    code: |
+      ant = Gym.make('Ant-v5')
+      ant.reset(seed: 0)
+      _, reward, _, _, info = ant.step([1.0] * 8)
+      parts = info.select { |name, _| name.to_s.start_with?('reward_') }
+      p parts.keys
+      p parts[:reward_ctrl].round(3)
+      p (parts.values.sum - reward).abs < 1e-9
+      ant.close
+    output: |
+      [:reward_forward, :reward_ctrl, :reward_contact, :reward_survive]
+      -4.0
+      true
+exercise:
+  text:
+    pl: |
+      Opcja `ctrl_cost_weight` zmienia wagę kary za siłę. Utwórz mrówkę z wagą 0 i sprawdź, że przy pełnej sile (`[1.0] * 8`) kara
+      wynosi zero.
+    en: |
+      The `ctrl_cost_weight` option changes the weight of the force penalty. Create an ant with weight 0 and check that at full
+      force (`[1.0] * 8`) the penalty is zero.
+  code: |
+    free = Gym.make('Ant-v5', ctrl_cost_weight: 0.0)
+    free.reset(seed: 0)
+    p free.step([1.0] * 8).last[:reward_ctrl].zero?
+    free.close
+  output: |
+    true

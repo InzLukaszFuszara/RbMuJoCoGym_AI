@@ -1,0 +1,94 @@
+id: film-strip
+level: basic
+title: { pl: Pokaż ruch na jednym obrazie, en: Show motion in one picture }
+summary:
+  pl: Zbierz klatki z epizodu i sklej je w pasek, który możesz wkleić do raportu.
+  en: Collect frames from an episode and join them into a strip that you can put in a report.
+steps:
+  - title: { pl: Zbieranie klatek, en: Collecting frames }
+    text:
+      pl: |
+        Podczas epizodu zapisujemy co czwartą klatkę. Mały obraz wystarczy, bo w pasku będzie ich kilka. Kamera stoi bliżej niż domyślna,
+        żeby chwytak był dobrze widoczny.
+      en: |
+        During the episode we keep every fourth frame. A small picture is enough, because the strip will contain several. The camera is closer
+        than the default one so that the gripper is clearly visible.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('FetchReach-v4', render_mode: 'rgb_array', width: 200, height: 240,
+                                      default_camera_config: { distance: 1.4 })
+      observation, = env.reset(seed: 3)
+      frames = [env.render]
+      12.times do |step|
+        offset = observation[:desired_goal] - observation[:achieved_goal]
+        observation, = env.step([*Gym::Tensors.floats(offset * 5.0), 0.0])
+        frames << env.render if (step % 4) == 3
+      end
+      env.close
+      p frames.size
+      p frames.first.sizes
+    output: |
+      4
+      [240, 200, 3]
+  - title: { pl: Pasek, en: The strip }
+    text:
+      pl: |
+        Obraz ma wymiary wysokość, szerokość i kolory. `cat` w wymiarze 1 ustawia klatki obok siebie, a w wymiarze 0 ustawiłoby je jedna pod
+        drugą.
+      en: |
+        A picture has the dimensions height, width and colors. `cat` along dimension 1 puts the frames side by side; along dimension 0 it would
+        put them one below another.
+    code: |
+      strip = RbTorchAI.cat(frames, 1)
+      p strip.sizes
+      Gym::Rendering.save_png(strip, 'strip.png')
+    image:
+      file: strip.png
+      alt: { pl: Cztery klatki - chwytak zbliża się do czerwonego celu, en: Four frames - the gripper approaches the red goal }
+    output: |
+      [240, 800, 3]
+  - title: { pl: Co się zmieniło, en: What has changed }
+    text:
+      pl: |
+        Różnica dwóch klatek pokazuje, gdzie był ruch. Kolory mają typ `:uint8`, czyli liczby od 0 do 255 bez znaku, więc przed odejmowaniem
+        zamieniamy je na `:float32`. Tło jest nieruchome, dlatego zmienia się tylko część obrazu.
+      en: |
+        The difference of two frames shows where something moved. Colors have the type `:uint8`, unsigned numbers from 0 to 255, so we convert them
+        to `:float32` before subtracting. The background does not move, so only a part of the picture changes.
+    code: |
+      difference = (frames.last.to(:float32) - frames.first.to(:float32)).abs.mean([2])
+      changed = difference.gt(10.0).to(:float32).mean.item
+      p difference.sizes
+      p changed.between?(0.01, 0.6)
+    output: |
+      [240, 200]
+      true
+  - title: { pl: Podpisz klatki kolorem, en: Mark frames with color }
+    text:
+      pl: |
+        Obraz to zwykły tensor, więc można po nim rysować. `narrow` wybiera pas u dołu, a `fill_` wypełnia go w miejscu. Ostatnia klatka dostaje
+        jasny pasek.
+      en: |
+        A picture is an ordinary tensor, so you can draw on it. `narrow` selects a band at the bottom, and `fill_` fills it in place. The last frame
+        gets a bright band.
+    code: |
+      marked = frames.map(&:clone)
+      marked.last.narrow(0, 230, 10).fill_(255)
+      Gym::Rendering.save_png(RbTorchAI.cat(marked, 1), 'marked.png')
+      p marked.last[235][100][0].item
+    output: |
+      255
+exercise:
+  text:
+    pl: Ułóż cztery klatki w kwadrat 2 x 2 (dwa wiersze po dwie klatki), zapisz go do pliku `grid.png` i wypisz rozmiar.
+    en: Arrange the four frames in a 2 x 2 square (two rows of two frames), save it to the file `grid.png` and print its size.
+  code: |
+    rows = frames.each_slice(2).map { |pair| RbTorchAI.cat(pair, 1) }
+    grid = RbTorchAI.cat(rows, 0)
+    Gym::Rendering.save_png(grid, 'grid.png')
+    p grid.sizes
+  output: |
+    [480, 400, 3]

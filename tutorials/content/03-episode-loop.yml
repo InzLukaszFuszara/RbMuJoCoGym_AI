@@ -1,0 +1,112 @@
+id: episode-loop
+level: basic
+title: { pl: Pętla epizodu, en: The episode loop }
+summary:
+  pl: Napisz pętlę, która prowadzi robota do końca epizodu, i odróżnij upadek od limitu kroków.
+  en: Write a loop that runs a robot until the episode ends, and tell a fall from the step limit.
+steps:
+  - title: { pl: Epizod do upadku, en: An episode until a fall }
+    text:
+      pl: |
+        Pętla powtarza `step`, aż jeden z dwóch znaczników będzie prawdziwy. `terminated` oznacza, że zadanie się skończyło, np.
+        robot się przewrócił. Jednonogi `Hopper-v5` bez sterowania upada po chwili.
+      en: |
+        The loop repeats `step` until one of two flags is true. `terminated` means that the task is over, for example because the
+        robot fell. The one-legged `Hopper-v5` falls after a moment when nobody controls it.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('Hopper-v5')
+      env.reset(seed: 0)
+      steps = 0
+      loop do
+        _observation, _reward, terminated, truncated, _info = env.step([0.0, 0.0, 0.0])
+        steps += 1
+        next unless terminated || truncated
+
+        puts "steps: #{steps}, terminated: #{terminated}, truncated: #{truncated}"
+        break
+      end
+      env.close
+    output: |
+      steps: 141, terminated: true, truncated: false
+  - title: { pl: Limit kroków, en: The step limit }
+    text:
+      pl: |
+        `truncated` oznacza, że minął limit kroków, a zadanie mogłoby trwać dalej. Limit jest zapisany w opisie środowiska
+        `spec`. W `make` możesz podać własny albo wyłączyć go wartością `false`.
+      en: |
+        `truncated` means that the step limit was reached, although the task could go on. The limit is stored in the environment
+        description, `spec`. In `make` you can give your own limit or turn it off with `false`.
+    code: |
+      p Gym.spec('FetchReach-v4').max_episode_steps
+
+      env = Gym.make('FetchReach-v4', max_episode_steps: 5)
+      env.reset(seed: 0)
+      flags = Array.new(5) { env.step([0.0, 0.0, 0.0, 0.0])[2, 2] }
+      p flags.first
+      p flags.last
+    output: |
+      50
+      [false, false]
+      [false, true]
+  - title: { pl: Po końcu potrzebny jest reset, en: After the end you need a reset }
+    text:
+      pl: |
+        Po zakończonym epizodzie `step` zgłasza błąd, żeby przypadkiem nie liczyć kroków nieistniejącego epizodu. Nowy epizod
+        zaczyna `reset`.
+      en: |
+        After an episode has ended, `step` raises an error so that you do not count steps of an episode that no longer exists.
+        A new episode starts with `reset`.
+    code: |
+      begin
+        env.step([0.0, 0.0, 0.0, 0.0])
+      rescue Gym::ResetNeededError => e
+        puts e.message
+      end
+      env.reset
+      p env.step([0.0, 0.0, 0.0, 0.0]).size
+      env.close
+    output: |
+      The episode is over, call reset
+      5
+  - title: { pl: Metoda na później, en: A method for later }
+    text:
+      pl: |
+        Tę samą pętlę warto zamknąć w metodzie. Blok dostaje obserwację i zwraca akcję, a wynikiem jest suma nagród z całego
+        epizodu. Regułę, która wybiera akcję na podstawie obserwacji, nazywamy polityką.
+      en: |
+        It is worth putting the same loop into a method. The block receives the observation and returns an action, and the result
+        is the sum of rewards over the whole episode. A rule that chooses an action from an observation is called a policy.
+    code: |
+      def run_episode(env, seed:)
+        observation, = env.reset(seed: seed)
+        total = 0.0
+        loop do
+          observation, reward, terminated, truncated, = env.step(yield(observation))
+          total += reward
+          return total if terminated || truncated
+        end
+      end
+
+      env = Gym.make('FetchReach-v4')
+      p run_episode(env, seed: 0) { [0.0, 0.0, 0.0, 0.0] }
+      env.close
+    output: |
+      -50.0
+exercise:
+  text:
+    pl: |
+      Użyj `run_episode`, żeby policzyć sumę nagród stojącego robota `Walker2d-v5` (akcja to 6 zer) z ziarnem 0. Wypisz, czy jest
+      większa od zera: ten robot dostaje nagrodę za każdą chwilę, w której stoi.
+    en: |
+      Use `run_episode` to compute the sum of rewards of the `Walker2d-v5` robot that stands still (the action is 6 zeros) with
+      seed 0. Print whether it is greater than zero: this robot is rewarded for every moment it stays on its feet.
+  code: |
+    walker = Gym.make('Walker2d-v5')
+    p run_episode(walker, seed: 0) { [0.0] * 6 }.positive?
+    walker.close
+  output: |
+    true

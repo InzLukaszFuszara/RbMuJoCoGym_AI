@@ -1,0 +1,116 @@
+id: point-maze
+level: basic
+title: { pl: Kulka w labiryncie, en: A ball in a maze }
+summary:
+  pl: Przeprowadź kulkę przez labirynt, podając jej kolejne punkty trasy.
+  en: Guide a ball through a maze by giving it the next points of the route.
+steps:
+  - title: { pl: Mapa labiryntu, en: The maze map }
+    text:
+      pl: |
+        Labirynt to siatka pól: `1` to ściana, a `0` wolne pole. Wiersze numerujemy od góry, kolumny od lewej, od zera.
+        `cell_to_xy` podaje środek pola w metrach. Opcje `reset_cell` i `goal_cell` wybierają pole startu i celu.
+      en: |
+        A maze is a grid of cells: `1` is a wall and `0` a free cell. Rows are numbered from the top and columns from the left,
+        starting with zero. `cell_to_xy` gives the center of a cell in meters. The `reset_cell` and `goal_cell` options select the
+        start and the goal.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('PointMaze_UMaze-v3', continuing_task: false)
+      maze = env.unwrapped.maze
+      maze.map.each { |row| puts row.join.tr('10', '#.') }
+      p maze.cell_to_xy([1, 1])
+      observation, = env.reset(seed: 0, options: { reset_cell: [1, 1], goal_cell: [3, 1] })
+      p observation[:achieved_goal].sizes
+    output: |
+      #####
+      #...#
+      ###.#
+      #...#
+      #####
+      [-1.0, 1.0]
+      [2]
+  - title: { pl: Siła i prędkość, en: Force and speed }
+    text:
+      pl: |
+        Akcja to siła w osiach x i y. Kulka nie zatrzymuje się sama, więc regulator musi też hamować: odejmujemy prędkość. To
+        regulator PD, czyli „sprężyna” ciągnąca do punktu i „tłumik”.
+
+        Obserwacja to cztery liczby: położenie x, y i prędkość x, y.
+      en: |
+        The action is the force along x and y. The ball does not stop by itself, so the controller also has to brake: we subtract the
+        speed. This is a PD controller, a "spring" that pulls towards a point and a "damper".
+
+        The observation is four numbers: the position x, y and the speed x, y.
+    code: |
+      def push_towards(point, observation)
+        x, y, speed_x, speed_y = Gym::Tensors.floats(observation[:observation])
+        [(4.0 * (point[0] - x)) - speed_x, (4.0 * (point[1] - y)) - speed_y]
+      end
+
+      p push_towards([5.0, 5.0], observation).all?(&:positive?)
+    output: |
+      true
+  - title: { pl: Prosto do celu, en: Straight to the goal }
+    text:
+      pl: |
+        Cel jest tuż obok, ale za ścianą. Kulka, która jedzie prosto do niego, utknie i po 300 krokach epizod się kończy
+        (`truncated`). Opcja `continuing_task: false` sprawia, że dojście do celu też kończy epizod (`terminated`).
+      en: |
+        The goal is right next to the start, but behind a wall. A ball that goes straight to it gets stuck, and the episode ends after
+        300 steps (`truncated`). With the `continuing_task: false` option reaching the goal also ends the episode (`terminated`).
+    code: |
+      terminated = truncated = false
+      until terminated || truncated
+        goal = Gym::Tensors.floats(observation[:desired_goal])
+        observation, _, terminated, truncated, = env.step(push_towards(goal, observation))
+      end
+      puts "terminated: #{terminated}, truncated: #{truncated}"
+    output: |
+      terminated: false, truncated: true
+  - title: { pl: Punkty trasy, en: Waypoints }
+    text:
+      pl: |
+        Podajemy pola, przez które trzeba przejechać. Gdy kulka jest bliżej niż 30 cm od punktu, bierzemy następny. `Tensors.distance` liczy odległość dwóch punktów. Teraz dojeżdża.
+      en: |
+        We give the cells to pass through. When the ball is closer than 30 cm to a point, we take the next one. `Tensors.distance` computes the distance between two points. Now it gets there.
+    code: |
+      route = [[1, 2], [1, 3], [2, 3], [3, 3], [3, 2]].map { |cell| maze.cell_to_xy(cell) }
+      observation, = env.reset(seed: 0, options: { reset_cell: [1, 1], goal_cell: [3, 1] })
+      route << Gym::Tensors.floats(observation[:desired_goal])
+      terminated = truncated = false
+      until terminated || truncated
+        position = Gym::Tensors.floats(observation[:achieved_goal])
+        route.shift if route.size > 1 && Gym::Tensors.distance(position, route.first) < 0.3
+        observation, _, terminated, truncated, = env.step(push_towards(route.first, observation))
+      end
+      puts "terminated: #{terminated}, truncated: #{truncated}"
+      env.close
+    output: |
+      terminated: true, truncated: false
+exercise:
+  text:
+    pl: |
+      W otwartej sali `PointMaze_Open-v3` nie ma ścian po drodze. Sprawdź, że jazda prosto do celu wystarcza tam w 10 epizodach
+      na 10 (ziarna od 0 do 9, `continuing_task: false`).
+    en: |
+      In the open room `PointMaze_Open-v3` there are no walls on the way. Check that going straight to the goal is enough there in 10
+      episodes out of 10 (seeds from 0 to 9, `continuing_task: false`).
+  code: |
+    room = Gym.make('PointMaze_Open-v3', continuing_task: false)
+    reached = 10.times.count do |seed|
+      observation, = room.reset(seed: seed)
+      terminated = truncated = false
+      until terminated || truncated
+        goal = Gym::Tensors.floats(observation[:desired_goal])
+        observation, _, terminated, truncated, = room.step(push_towards(goal, observation))
+      end
+      terminated
+    end
+    puts "#{reached} / 10"
+    room.close
+  output: |
+    10 / 10

@@ -1,0 +1,110 @@
+id: observation-tensors
+level: basic
+title: { pl: Obserwacja jako tensor, en: The observation as a tensor }
+summary:
+  pl: Wybieraj, łącz i zamieniaj dane z obserwacji między tensorami RbTorch_AI a tablicami Ruby.
+  en: Select, join and convert observation data between RbTorch_AI tensors and Ruby arrays.
+steps:
+  - title: { pl: Typ i rozmiar, en: Type and size }
+    text:
+      pl: |
+        Obserwacje są tensorami z gema `rbtorch_ai`, dzięki czemu trafiają prosto do sieci neuronowej. Mają typ `:float64`,
+        czyli podwójną precyzję, taką jak symulacja.
+      en: |
+        Observations are tensors from the `rbtorch_ai` gem, so they can go straight into a neural network. Their type is `:float64`,
+        double precision, the same as in the simulation.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+      Torch = RbTorchAI
+
+      env = Gym.make('Reacher-v5')
+      observation, = env.reset(seed: 0)
+      p observation.sizes
+      p observation.dtype
+    output: |
+      [10]
+      :float64
+  - title: { pl: Znaczenie liczb, en: The meaning of the numbers }
+    text:
+      pl: |
+        Obserwacja to lista liczb o ustalonej kolejności. Ramię `Reacher-v5` ma dwa przeguby, a obserwacja zaczyna się od
+        cosinusów i sinusów ich kątów. `narrow` wycina kolejne elementy: wymiar, początek i długość.
+
+        Suma kwadratów sinusa i cosinusa tego samego kąta to zawsze 1, więc łatwo sprawdzić kolejność.
+      en: |
+        An observation is a list of numbers in a fixed order. The `Reacher-v5` arm has two joints, and the observation starts with
+        the cosines and sines of their angles. `narrow` cuts out consecutive elements: the dimension, the start and the length.
+
+        The squares of the sine and the cosine of the same angle always add up to 1, so the order is easy to check.
+    code: |
+      cosines = observation.narrow(0, 0, 2)
+      sines = observation.narrow(0, 2, 2)
+      p Gym::Tensors.floats(cosines.square + sines.square).map { |value| value.round(6) }
+    output: |
+      [1.0, 1.0]
+  - title: { pl: Tablice Ruby, en: Ruby arrays }
+    text:
+      pl: |
+        Do zwykłych obliczeń wygodniejsze są tablice. `Tensors.floats` przyjmuje tensor, tablicę albo liczbę i zawsze zwraca płaską
+        tablicę liczb. Pojedynczą liczbę wyciąga `item`.
+      en: |
+        Arrays are more convenient for ordinary calculations. `Tensors.floats` accepts a tensor, an array or a number and always
+        returns a flat array of numbers. `item` extracts a single number.
+    code: |
+      values = Gym::Tensors.floats(observation)
+      p values.class
+      angles = [0, 1].map { |joint| Math.atan2(values[2 + joint], values[joint]) }
+      p angles.all? { |angle| angle.abs <= 0.11 }
+      p observation[0].item == values[0]
+      env.close
+    output: |
+      Array
+      true
+      true
+  - title: { pl: Jeden wektor dla sieci, en: One vector for a network }
+    text:
+      pl: |
+        W środowisku z celem sieć musi znać i stan, i cel. `cat` łączy oba tensory w jeden, a `to(:float32)` zmienia typ na taki,
+        jakiego używają wagi sieci. Tutaj sieć ma jeszcze losowe wagi, więc jej akcja jest przypadkowa.
+      en: |
+        In an environment with a goal the network has to know both the state and the goal. `cat` joins both tensors into one, and
+        `to(:float32)` changes the type to the one used by network weights. The weights here are still random, so the action is
+        accidental.
+    code: |
+      env = Gym.make('FetchReach-v4')
+      observation, = env.reset(seed: 0)
+      input = Torch.cat([observation[:observation], observation[:desired_goal]], 0).to(:float32)
+      p input.sizes
+
+      Torch.manual_seed(0)
+      network = Torch::Nn::Sequential.new(Torch::Nn::LinearImpl.new(13, 4), Torch::Nn::TanhImpl.new)
+      action = network.forward(input)
+      p action.sizes
+      p env.action_space.contains?(action)
+      env.step(action)
+      env.close
+    output: |
+      [13]
+      [4]
+      true
+exercise:
+  text:
+    pl: |
+      W `FetchPush-v4` pierwsze trzy liczby `observation[:observation]` to położenie chwytaka, a następne trzy to położenie klocka.
+      Wytnij oba przez `narrow` i sprawdź, że położenie klocka jest takie samo jak `achieved_goal`.
+    en: |
+      In `FetchPush-v4` the first three numbers of `observation[:observation]` are the position of the gripper, and the next three
+      are the position of the block. Cut out both with `narrow` and check that the position of the block equals `achieved_goal`.
+  code: |
+    push = Gym.make('FetchPush-v4')
+    state, = push.reset(seed: 0)
+    gripper = state[:observation].narrow(0, 0, 3)
+    block = state[:observation].narrow(0, 3, 3)
+    p gripper.sizes
+    p Torch.equal(block, state[:achieved_goal])
+    push.close
+  output: |
+    [3]
+    true

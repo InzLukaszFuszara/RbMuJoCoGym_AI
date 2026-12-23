@@ -1,0 +1,116 @@
+id: shadow-hand
+level: basic
+title: { pl: Dłoń Shadow Hand, en: The Shadow Hand }
+summary:
+  pl: Porusz palcami robotycznej dłoni i odczytaj czujniki dotyku.
+  en: Move the fingers of a robotic hand and read its touch sensors.
+steps:
+  - title: { pl: Dwadzieścia siłowników, en: Twenty actuators }
+    text:
+      pl: |
+        Dłoń ma nadgarstek i pięć palców, a każda liczba akcji to docelowe położenie jednego stawu: -1 i 1 to końce jego zakresu.
+        Nazwy siłowników podaje model. `FF` to palec wskazujący, `MF` środkowy, `RF` serdeczny, `LF` mały, a `TH` kciuk.
+      en: |
+        The hand has a wrist and five fingers, and every number of an action is the target position of one joint: -1 and 1 are the ends of
+        its range. The model lists the names of the actuators. `FF` is the index finger, `MF` the middle, `RF` the ring and `LF` the little
+        finger, and `TH` is the thumb.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('HandReach-v3')
+      observation, = env.reset(seed: 0)
+      names = env.unwrapped.simulation.names(:actuator).map { |name| name.delete_prefix('robot0:A_') }
+      p names.size
+      puts names.group_by { |name| name[0, 2] }.map { |finger, joints| "#{finger}: #{joints.size}" }
+    output: |
+      20
+      WR: 2
+      FF: 3
+      MF: 3
+      RF: 3
+      LF: 4
+      TH: 5
+  - title: { pl: Opuszki palców, en: Fingertips }
+    text:
+      pl: |
+        W `HandReach-v3` cel to położenia pięciu opuszek, po trzy współrzędne. Kciuk ma się zetknąć z wylosowanym palcem. `each_slice(3)`
+        dzieli 15 liczb na punkty.
+      en: |
+        In `HandReach-v3` the goal is the positions of five fingertips, three coordinates each. The thumb should meet a randomly chosen
+        finger. `each_slice(3)` splits the 15 numbers into points.
+    code: |
+      def fingertips(goal) = Gym::Tensors.floats(goal).each_slice(3).to_a
+
+      before = fingertips(observation[:achieved_goal])
+      targets = fingertips(observation[:desired_goal])
+      p before.size
+      p targets.size
+    output: |
+      5
+      5
+  - title: { pl: Zegnij jeden palec, en: Bend one finger }
+    text:
+      pl: |
+        Zginamy stawy palca wskazującego (nazwy na `FFJ`), a resztę zostawiamy na środku zakresu. Potem liczymy, o ile centymetrów
+        opuszka palca wskazującego jest dalej od swojego położenia w dłoni z prostym palcem. Palec
+        serdeczny (`moves[2]`) prawie się nie rusza.
+      en: |
+        We bend the joints of the index finger (names starting with `FFJ`) and leave the rest in the middle of their range. Then we compute
+        by how many centimeters the index fingertip is away from its position in a hand with a straight finger.
+        The ring finger (`moves[2]`) hardly moves.
+    code: |
+      def pose(env, names, value)
+        action = names.map { |name| name.match?(/\AFFJ[12]/) ? value : 0.0 }
+        env.reset(seed: 0)
+        observation = nil
+        20.times { observation, = env.step(action) }
+        fingertips(observation[:achieved_goal])
+      end
+
+      straight = pose(env, names, -1.0)
+      bent = pose(env, names, 1.0)
+      moves = straight.zip(bent).map { |first, second| 100 * Gym::Tensors.distance(first, second) }
+      p moves[0] > 5.0
+      p moves[2] < 1.0
+      env.close
+    output: |
+      true
+      true
+  - title: { pl: Czujniki dotyku, en: Touch sensors }
+    text:
+      pl: |
+        Wersje z `TouchSensors` w nazwie dodają na końcu obserwacji 92 czujniki. W odmianie `Boolean` każdy ma wartość 0 albo 1. Na dłoni
+        leży klocek, więc część czujników go czuje.
+      en: |
+        The versions with `TouchSensors` in their name add 92 sensors at the end of the observation. In the `Boolean` variant each has the
+        value 0 or 1. A block lies on the hand, so some of the sensors feel it.
+    code: |
+      block = Gym.make('HandManipulateBlock_BooleanTouchSensors-v1')
+      observation, = block.reset(seed: 0)
+      touch = Gym::Tensors.floats(observation[:observation]).last(92)
+      p touch.uniq.sort
+      p touch.sum.between?(1, 91)
+      block.close
+    output: |
+      [0.0, 1.0]
+      true
+exercise:
+  text:
+    pl: |
+      Ile liczb ma obserwacja `HandManipulateBlock-v1`, a ile ta sama z ciągłymi czujnikami
+      (`HandManipulateBlock_ContinuousTouchSensors-v1`)? Wypisz obie liczby i ich różnicę.
+    en: |
+      How many numbers are in the observation of `HandManipulateBlock-v1`, and how many in the same one with continuous sensors
+      (`HandManipulateBlock_ContinuousTouchSensors-v1`)? Print both numbers and their difference.
+  code: |
+    sizes = %w[HandManipulateBlock-v1 HandManipulateBlock_ContinuousTouchSensors-v1].map do |id|
+      hand = Gym.make(id)
+      hand.observation_space[:observation].shape.first.tap { hand.close }
+    end
+    p sizes
+    p sizes.last - sizes.first
+  output: |
+    [61, 153]
+    92

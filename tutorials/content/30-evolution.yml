@@ -1,0 +1,115 @@
+id: evolution
+level: intermediate
+title: { pl: Uczenie bez gradientu, en: Learning without gradients }
+summary:
+  pl: Naucz robota pływać metodą CEM, która losuje polityki i zostawia najlepsze.
+  en: Teach a robot to swim with CEM, a method that draws random policies and keeps the best.
+steps:
+  - title: { pl: Polityka liniowa, en: A linear policy }
+    text:
+      pl: |
+        `Swimmer-v5` to wąż z trzech członów, który ma płynąć w prawo. Polityka to jedna macierz: akcja jest iloczynem wag [2, 8] i obserwacji. Razem 16 liczb do znalezienia.
+
+        24 pływaków liczymy naraz, a każdy ma własne wagi. `matmul` mnoży odpowiadające sobie macierze z obu wsadów. `at_exit` zamyka kopie na końcu programu.
+      en: |
+        `Swimmer-v5` is a snake made of three links that should swim to the right. The policy is a single matrix: the action is the product of the weights [2, 8] and the observation. That is 16 numbers to find.
+
+        We simulate 24 swimmers at once, each with its own weights. `matmul` multiplies the corresponding matrices of both batches. `at_exit` closes the copies at the end of the program.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+      Torch = RbTorchAI
+      POPULATION = 24
+      STEPS = 200
+
+      envs = Gym.make_vec('Swimmer-v5', POPULATION, max_episode_steps: STEPS, autoreset: :disabled)
+      at_exit { envs.close }
+      INPUTS = envs.single_observation_space.shape.first
+      OUTPUTS = envs.single_action_space.shape.first
+      p [OUTPUTS, INPUTS]
+    output: |
+      [2, 8]
+  - title: { pl: Ocena populacji, en: Evaluating the population }
+    text:
+      pl: |
+        Każdy pływak dostaje te same ziarna w kolejnych pokoleniach, a jego wynikiem jest suma nagród z 200 kroków. Przy zerowych wagach silniki nie
+        działają i wąż tylko dryfuje w przypadkową stronę, więc średnia jest bliska zera.
+      en: |
+        Every swimmer gets the same seeds in all generations, and its score is the sum of rewards over 200 steps. With zero weights the motors
+        do not work and the snake only drifts in a random direction, so the average is close to zero.
+    code: |
+      def evaluate(envs, weights)
+        policies = Torch.tensor(weights, dtype: :float64).reshape([POPULATION, OUTPUTS, INPUTS])
+        observations, = envs.reset(seed: 0)
+        total = Torch.zeros([POPULATION], dtype: :float64)
+        STEPS.times do
+          actions = policies.matmul(observations.unsqueeze(-1)).squeeze(-1).clamp(-1.0, 1.0)
+          observations, rewards, = envs.step(actions)
+          total += rewards
+        end
+        Gym::Tensors.floats(total)
+      end
+
+      still = evaluate(envs, Array.new(POPULATION) { [0.0] * (OUTPUTS * INPUTS) })
+      p (still.sum / still.size).abs < 5.0
+    output: |
+      true
+  - title: { pl: Metoda CEM, en: The CEM method }
+    text:
+      pl: |
+        CEM (cross-entropy method) pamięta średnią i odchylenie każdej wagi. W każdym pokoleniu:
+
+        1. losuje polityki z rozkładu normalnego,
+        2. ocenia je w symulacji,
+        3. liczy nową średnią i odchylenie z 6 najlepszych.
+
+        Dodatek 0,05 do odchylenia nie pozwala zbyt wcześnie przestać szukać.
+      en: |
+        CEM (the cross-entropy method) keeps the mean and deviation of every weight. In every generation it:
+
+        1. draws policies from a normal distribution,
+        2. evaluates them in the simulation,
+        3. computes a new mean and deviation from the 6 best ones.
+
+        The 0.05 added to the deviation keeps the search from stopping too early.
+    code: |
+      random = Gym::Generator.new(0)
+      mean = [0.0] * (OUTPUTS * INPUTS)
+      deviation = [1.0] * mean.size
+      history = Array.new(8) do
+        weights = Array.new(POPULATION) { mean.zip(deviation).map { |center, spread| random.normal(center, spread) } }
+        scores = evaluate(envs, weights)
+        elite = weights.zip(scores).max_by(6, &:last).map(&:first).transpose
+        mean = elite.map { |values| values.sum / values.size }
+        deviation = elite.zip(mean).map do |values, center|
+          Math.sqrt(values.sum { |value| (value - center)**2 } / values.size) + 0.05
+        end
+        scores.sum / scores.size
+      end
+      p history.size
+      p history.last > history.first + 10.0
+    output: |
+      8
+      true
+  - title: { pl: Wynik, en: The result }
+    text:
+      pl: |
+        Nauczona polityka to średnia z ostatniego pokolenia. Sprawdzamy ją na 24 różnych początkach. Bez gradientów i sieci neuronowej, w kilka sekund, robot nauczył się płynąć.
+      en: |
+        The learned policy is the mean of the last generation. We check it on 24 different starts. Without gradients or a neural network, the robot has learned to swim in a few seconds.
+    code: |
+      learned = evaluate(envs, [mean] * POPULATION)
+      p learned.sum / learned.size > 20.0
+    output: |
+      true
+exercise:
+  text:
+    pl: |
+      Ile kroków symulacji kosztowało uczenie? Pomnóż liczbę pokoleń przez wielkość populacji i długość epizodu.
+    en: |
+      How many environment steps did the learning cost? Multiply the number of generations by the size of the population and the length of an episode.
+  code: |
+    p history.size * POPULATION * STEPS
+  output: |
+    38400

@@ -1,0 +1,97 @@
+id: kitchen
+level: basic
+title: { pl: Robot w kuchni, en: A robot in the kitchen }
+summary:
+  pl: Wybierz zadania dla ramienia Franka i śledź, które są wykonane.
+  en: Choose tasks for the Franka arm and track which ones are done.
+steps:
+  - title: { pl: Siedem zadań, en: Seven tasks }
+    text:
+      pl: |
+        W kuchni robot ma do dyspozycji mikrofalówkę, czajnik, palniki, światło i szafki. `TASKS` to lista wszystkich zadań, a opcja
+        `tasks_to_complete` wybiera te, które masz na myśli.
+      en: |
+        In the kitchen the robot has a microwave, a kettle, burners, a light and cabinets. `TASKS` is the list of all tasks, and the
+        `tasks_to_complete` option selects the ones you care about.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      puts Gym::Envs::KitchenEnv::TASKS
+      kitchen = Gym.make('FrankaKitchen-v1', tasks_to_complete: ['microwave', 'light switch'], render_mode: 'rgb_array',
+                                             width: 480, height: 360)
+      observation, info = kitchen.reset(seed: 0)
+      p info[:tasks_to_complete]
+    output: |
+      bottom burner
+      top burner
+      light switch
+      slide cabinet
+      hinge cabinet
+      microwave
+      kettle
+      ["microwave", "light switch"]
+  - title: { pl: Cel każdego zadania, en: The goal of each task }
+    text:
+      pl: |
+        Każde zadanie ma własny cel: położenie stawów danego przedmiotu, w radianach albo metrach. Mikrofalówka ma jeden staw, zawias drzwi,
+        i mają się one otworzyć do -0,75 radiana.
+      en: |
+        Every task has its own goal: the position of the joints of an object, in radians or meters. The microwave has one joint, the hinge of
+        its door, and the door should open to -0.75 radians.
+    code: |
+      observation[:desired_goal].each { |task, goal| puts "#{task}: #{Gym::Tensors.floats(goal)}" }
+      p observation[:achieved_goal]['microwave'].item.abs < 0.01
+    output: |
+      microwave: [-0.75]
+      light switch: [-0.69, -0.05]
+      true
+  - title: { pl: Zobacz kuchnię, en: See the kitchen }
+    text:
+      pl: Obraz pomaga zrozumieć, gdzie co jest. Drzwi mikrofalówki po lewej są jeszcze zamknięte.
+      en: A picture helps you understand where everything is. The door of the microwave on the left is still closed.
+    code: |
+      Gym::Rendering.save_png(kitchen.render, 'kitchen.png')
+    image:
+      file: kitchen.png
+      alt: { pl: Ramię Franka w kuchni z mikrofalówką i czajnikiem, en: The Franka arm in a kitchen with a microwave and a kettle }
+  - title: { pl: Nagroda za zadanie, en: The reward for a task }
+    text:
+      pl: |
+        Nagroda to liczba zadań ukończonych w danym kroku. Żeby to zobaczyć, otwieramy drzwi sami, ustawiając ich staw w symulacji. Robot musiałby
+        się tego nauczyć. Ukończone zadanie znika z listy `tasks_to_complete` i nie daje drugiej nagrody.
+      en: |
+        The reward is the number of tasks completed in a given step. To see it, we open the door ourselves by setting its joint in the
+        simulation. The robot would have to learn to do this. A completed task disappears from the `tasks_to_complete` list and gives no
+        second reward.
+    code: |
+      kitchen.unwrapped.simulation.set_joint_qpos('microwave', [-0.75])
+      2.times do
+        _, reward, terminated, _, info = kitchen.step([0.0] * 9)
+        puts "reward: #{reward}, left: #{info[:tasks_to_complete].size}, terminated: #{terminated}"
+      end
+      p info[:episode_task_completions]
+    output: |
+      reward: 1.0, left: 1, terminated: false
+      reward: 0.0, left: 1, terminated: false
+      ["microwave"]
+exercise:
+  text:
+    pl: |
+      Epizod kończy się, gdy wszystkie wybrane zadania są gotowe. Włącz światło, ustawiając staw `light_switch` na -0.69
+      i `light_joint` na -0.05, wykonaj krok i sprawdź `terminated`.
+    en: |
+      The episode ends when all selected tasks are done. Turn on the light by setting the `light_switch` joint to -0.69 and
+      `light_joint` to -0.05, take a step and check `terminated`.
+  code: |
+    simulation = kitchen.unwrapped.simulation
+    simulation.set_joint_qpos('light_switch', [-0.69])
+    simulation.set_joint_qpos('light_joint', [-0.05])
+    _, reward, terminated, = kitchen.step([0.0] * 9)
+    p reward
+    p terminated
+    kitchen.close
+  output: |
+    1.0
+    true

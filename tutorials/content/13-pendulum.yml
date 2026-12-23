@@ -1,0 +1,92 @@
+id: pendulum
+level: basic
+title: { pl: Utrzymaj wahadło, en: Balance a pendulum }
+summary:
+  pl: Dobierz regulator, który przez cały epizod utrzymuje pręt w pionie.
+  en: Tune a controller that keeps a pole upright for a whole episode.
+steps:
+  - title: { pl: Zadanie, en: The task }
+    text:
+      pl: |
+        Na wózku stoi pręt, który chce się przewrócić. Akcja to siła przesuwająca wózek. Epizod kończy się, gdy pręt odchyli się
+        o więcej niż 0,2 radiana, a za każdy krok jest nagroda 1. Suma nagród to więc czas, przez który pręt stał.
+
+        Obserwacja ma cztery liczby: położenie wózka, kąt pręta i ich prędkości.
+      en: |
+        A pole that wants to fall over stands on a cart. The action is the force that moves the cart. The episode ends when the pole
+        tilts by more than 0.2 radians, and every step gives a reward of 1. The sum of rewards is therefore the time the pole stood.
+
+        The observation has four numbers: the position of the cart, the angle of the pole, and their speeds.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      def balance(gains, seed: 0)
+        env = Gym.make('InvertedPendulum-v5')
+        observation, = env.reset(seed: seed)
+        steps = 0
+        loop do
+          state = Gym::Tensors.floats(observation)
+          force = gains.zip(state).sum { |gain, value| gain * value }
+          observation, _, terminated, truncated, = env.step([force])
+          steps += 1
+          return steps if terminated || truncated
+        end
+      ensure
+        env&.close
+      end
+
+      puts "no force: #{balance([0.0, 0.0, 0.0, 0.0])}"
+    output: |
+      no force: 24
+  - title: { pl: Reakcja na kąt, en: Reacting to the angle }
+    text:
+      pl: |
+        `gains` to cztery mnożniki, po jednym na każdą liczbę obserwacji. Najpierw reagujemy tylko na kąt: wózek podjeżdża w stronę,
+        w którą pręt się przechyla. Pręt stoi dłużej, ale rozhuśtuje się i upada.
+      en: |
+        `gains` are four multipliers, one for each number of the observation. First we react only to the angle: the cart moves in the
+        direction in which the pole is tilting. The pole stands longer, but it swings more and more and falls.
+    code: |
+      angle_only = balance([0.0, 15.0, 0.0, 0.0])
+      p angle_only > balance([0.0, 0.0, 0.0, 0.0])
+      p angle_only < 1000
+    output: |
+      true
+      true
+  - title: { pl: Tłumienie, en: Damping }
+    text:
+      pl: |
+        Mnożnik przy prędkości kąta tłumi wahania. Sam nie wystarcza, bo wózek powoli odjeżdża w bok, aż uderzy w koniec szyny.
+        Dopiero mnożniki przy położeniu i prędkości wózka zatrzymują go na środku. 1000 kroków to cały epizod.
+      en: |
+        The multiplier of the angular speed damps the swings. It is not enough on its own, because the cart slowly drifts to the side
+        until it hits the end of the rail. Only the multipliers of the position and speed of the cart keep it in the middle. 1000 steps
+        is a whole episode.
+    code: |
+      p balance([0.0, 15.0, 0.0, 2.0]) < 1000
+      p balance([1.0, 15.0, 2.0, 2.0])
+    output: |
+      true
+      1000
+  - title: { pl: Sprawdź różne początki, en: Check different starts }
+    text:
+      pl: Regulator powinien działać dla każdego położenia początkowego, a nie tylko dla tego z ziarnem 0.
+      en: The controller should work for every initial position, not just for the one with seed 0.
+    code: |
+      p Array.new(5) { |seed| balance([1.0, 15.0, 2.0, 2.0], seed: seed) }
+    output: |
+      [1000, 1000, 1000, 1000, 1000]
+exercise:
+  text:
+    pl: |
+      Co się stanie, gdy wózek będzie jechał w przeciwną stronę? Odwróć znak wszystkich czterech mnożników i sprawdź, czy pręt upada
+      szybciej niż bez żadnej siły.
+    en: |
+      What happens when the cart moves in the opposite direction? Flip the sign of all four multipliers and check whether the pole
+      falls faster than with no force at all.
+  code: |
+    p balance([-1.0, -15.0, -2.0, -2.0]) < balance([0.0, 0.0, 0.0, 0.0])
+  output: |
+    true

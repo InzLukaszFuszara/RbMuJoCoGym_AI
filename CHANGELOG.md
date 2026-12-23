@@ -1,5 +1,13 @@
 # Zmiany
 
+## Bez numeru wersji
+
+Zmiany w repozytorium, gem pozostaje ten sam.
+
+- [35 tutoriali](https://inzlukaszfuszara.github.io/RbMuJoCoGym_AI/) po polsku i po angielsku: 20 podstawowych,
+  10 średnio zaawansowanych i 5 eksperckich. Strona jest w `docs`, jej źródła w [tutorials](tutorials/README.md).
+- CI ma zadanie `tutorials`: instaluje gem według strony i wykonuje każdy tutorial.
+
 ## 1.0.2
 
 - Sprawdzona zgodność z każdą wersją Ruby od 3.1 do 4.0: testy na Linuksie, Windows i z ROS 2, wszystkie przykłady oraz

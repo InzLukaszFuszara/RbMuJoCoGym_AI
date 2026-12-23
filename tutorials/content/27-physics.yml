@@ -1,0 +1,125 @@
+id: physics
+level: intermediate
+title: { pl: Zmień prawa fizyki, en: Change the laws of physics }
+summary:
+  pl: Odczytaj stan MuJoCo, zmień grawitację i masę i przygotuj robota na niepewny świat.
+  en: Read the MuJoCo state, change gravity and mass, and prepare a robot for an uncertain world.
+steps:
+  - title: { pl: Zajrzyj do symulacji, en: Look inside the simulation }
+    text:
+      pl: |
+        `env.unwrapped.simulation` daje dostęp do modelu i stanu. `qpos` to położenia, a `qvel` prędkości wszystkich stawów. Elementy znajdziesz po nazwie, np. położenie bryły przez `body_xpos`.
+      en: |
+        `env.unwrapped.simulation` gives access to the model and the state. `qpos` holds the positions and `qvel` the velocities of all joints. You can find elements by name, for example the position of
+        a body with `body_xpos`.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('Hopper-v5')
+      env.reset(seed: 0)
+      simulation = env.unwrapped.simulation
+      p simulation.names(:body)
+      p simulation.names(:joint).size
+      p [simulation.qpos.size, simulation.qvel.size]
+      p simulation.body_xpos('torso')[2].round(1)
+    output: |
+      ["world", "torso", "thigh", "leg", "foot"]
+      6
+      [6, 6]
+      1.2
+  - title: { pl: Ustaw stan, en: Set the state }
+    text:
+      pl: |
+        `set_state` ustawia wszystkie położenia i prędkości, a potem przelicza resztę. Podnosimy robota o pół metra i puszczamy go bez sterowania. `rootz` to staw, który odpowiada za wysokość.
+      en: |
+        `set_state` sets all positions and velocities and then recomputes everything else. We lift the robot by half a meter and let it go without control. `rootz` is the joint responsible for the height.
+    code: |
+      def drop_time(simulation)
+        positions = simulation.qpos.to_a
+        simulation.reset_data
+        start = simulation.qpos.to_a
+        start[1] += 0.5
+        simulation.set_state(start, [0.0] * simulation.qvel.size)
+        height = simulation.joint_qpos('rootz').first
+        steps = 0
+        while simulation.joint_qpos('rootz').first > height - 0.4
+          simulation.step
+          steps += 1
+        end
+        steps * simulation.timestep
+      ensure
+        simulation.set_state(positions, [0.0] * simulation.qvel.size)
+      end
+
+      p drop_time(simulation).round(2)
+    output: |
+      0.29
+  - title: { pl: Grawitacja Księżyca, en: Moon gravity }
+    text:
+      pl: |
+        Model można zmieniać w trakcie działania. `model.opt.gravity` to wektor grawitacji. Na Księżycu jest 6 razy słabsza, a czas spadania rośnie z pierwiastkiem, czyli około 2,5 raza.
+      en: |
+        The model can be changed while it is running. `model.opt.gravity` is the gravity vector. On the Moon it is 6 times weaker, and the time of falling grows with the square root, about 2.5 times.
+    code: |
+      earth = drop_time(simulation)
+      simulation.model.opt.gravity[2] = -1.62
+      moon = drop_time(simulation)
+      p (moon / earth).round(1)
+      simulation.model.opt.gravity[2] = -9.81
+      env.close
+    output: |
+      2.5
+  - title: { pl: Losowa masa, en: Random mass }
+    text:
+      pl: |
+        Prawdziwy robot nigdy nie jest taki jak model. Dlatego w uczeniu zmienia się fizykę co epizod (domain randomization), a polityka uczy się radzić sobie z każdą. Nakładka mnoży masy wszystkich brył
+        przez losową liczbę od 0,8 do 1,2. Zapamiętuje oryginał, żeby zmiany się nie kumulowały.
+      en: |
+        A real robot is never the same as its model. This is why during training the physics is changed every episode (domain randomization), and the policy learns to cope with all of them. The wrapper multiplies the
+        masses of all bodies by a random number from 0.8 to 1.2. It remembers the original so that the changes do not add up.
+    code: |
+      class RandomMass < Gym::Wrappers::Wrapper
+        def initialize(env)
+          super
+          @masses = env.unwrapped.model.body_mass.to_a
+          @random = Gym::Generator.new(0)
+        end
+
+        def reset(seed: nil, options: nil)
+          @random = Gym::Generator.new(seed) if seed
+          scale = @random.uniform(0.8, 1.2)
+          env.unwrapped.model.body_mass.replace(@masses.map { |mass| mass * scale })
+          observation, info = env.reset(seed: seed, options: options)
+          [observation, info.merge(mass_scale: scale)]
+        end
+      end
+
+      random = RandomMass.new(Gym.make('Hopper-v5'))
+      scales = [random.reset(seed: 0), random.reset, random.reset].map { |_, info| info[:mass_scale] }
+      p scales.uniq.size
+      p scales.all? { |scale| scale.between?(0.8, 1.2) }
+      random.close
+    output: |
+      3
+      true
+exercise:
+  text:
+    pl: |
+      Sprawdź, że wahadło `InvertedPendulum-v5` bez sterowania stoi dłużej przy grawitacji Księżyca (`gravity[2] = -1.62`) niż na Ziemi. Policz kroki do `terminated` z ziarnem 0.
+    en: |
+      Check that the `InvertedPendulum-v5` pendulum without control stands longer in Moon gravity (`gravity[2] = -1.62`) than on Earth. Count the steps until `terminated` with seed 0.
+  code: |
+    times = [-9.81, -1.62].map do |gravity|
+      pendulum = Gym.make('InvertedPendulum-v5')
+      pendulum.unwrapped.model.opt.gravity[2] = gravity
+      pendulum.reset(seed: 0)
+      steps = 1
+      steps += 1 until pendulum.step([0.0])[2]
+      pendulum.close
+      steps
+    end
+    p times.last > times.first
+  output: |
+    true

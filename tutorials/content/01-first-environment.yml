@@ -1,0 +1,107 @@
+id: first-environment
+level: basic
+title: { pl: Pierwsze środowisko, en: Your first environment }
+summary:
+  pl: Utwórz symulację ramienia robota, zacznij epizod i wykonaj pierwszy krok.
+  en: Create a simulation of a robot arm, start an episode and take the first step.
+steps:
+  - title: { pl: Utwórz środowisko, en: Create an environment }
+    text:
+      pl: |
+        Środowisko to symulacja robota razem z zadaniem do wykonania. Metoda `make` tworzy je po nazwie. `FetchReach-v4` to
+        ramię robota Fetch, którego chwytak ma dotrzeć do wylosowanego punktu.
+
+        We wszystkich tutorialach nadajemy modułowi `RbMuJoCoGymAI` krótszą nazwę `Gym`.
+      en: |
+        An environment is a robot simulation together with a task to perform. The `make` method creates one by name.
+        `FetchReach-v4` is the arm of the Fetch robot, whose gripper has to reach a randomly chosen point.
+
+        In all tutorials we give the `RbMuJoCoGymAI` module a shorter name, `Gym`.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('FetchReach-v4')
+      puts env.spec.id
+      puts env.dt
+    output: |
+      FetchReach-v4
+      0.04
+  - title: { pl: Zacznij epizod, en: Start an episode }
+    text:
+      pl: |
+        `dt` z poprzedniego kroku to czas symulacji, który mija w jednym kroku środowiska: 0,04 sekundy.
+
+        Epizod to jedna próba wykonania zadania. `reset` ustawia robota, losuje cel i zwraca dwie rzeczy: obserwację, czyli to,
+        co robot „widzi”, oraz `info` z dodatkowymi danymi. Tutaj obserwacja to `Hash` z trzema tensorami.
+      en: |
+        `dt` from the previous step is the simulated time that passes in one environment step: 0.04 seconds.
+
+        An episode is one attempt at the task. `reset` puts the robot in place, draws a goal and returns two things: the
+        observation, which is what the robot "sees", and `info` with extra data. Here the observation is a `Hash` of three tensors.
+    code: |
+      observation, info = env.reset(seed: 42)
+      observation.each { |name, tensor| puts "#{name}: #{tensor.sizes}" }
+      p info.empty?
+    output: |
+      observation: [10]
+      achieved_goal: [3]
+      desired_goal: [3]
+      true
+  - title: { pl: Wykonaj krok, en: Take a step }
+    text:
+      pl: |
+        Akcja tego robota to cztery liczby od -1 do 1: ruch chwytaka w osiach x, y, z oraz rozwarcie palców. `step` wykonuje
+        akcję i zwraca pięć wartości: nową obserwację, nagrodę, dwa znaczniki końca epizodu i `info`.
+
+        Nagroda wynosi -1, dopóki chwytak nie jest w celu.
+      en: |
+        An action of this robot is four numbers from -1 to 1: the movement of the gripper along x, y, z and the opening of the
+        fingers. `step` performs the action and returns five values: the new observation, the reward, two flags that end the
+        episode, and `info`.
+
+        The reward is -1 as long as the gripper is not at the goal.
+    code: |
+      observation, reward, terminated, truncated, info = env.step([1.0, 0.0, 0.0, 0.0])
+      p reward
+      p [terminated, truncated]
+      p info[:is_success]
+    output: |
+      -1.0
+      [false, false]
+      false
+  - title: { pl: Zamknij środowisko, en: Close the environment }
+    text:
+      pl: |
+        Model i stan symulacji zajmują pamięć poza Ruby. `close` zwalnia ją od razu. Po zamknięciu środowiska nie można już
+        używać, a próba kończy się czytelnym błędem.
+      en: |
+        The model and the state of the simulation take memory outside of Ruby. `close` frees it right away. A closed
+        environment can no longer be used, and trying to do so gives a clear error.
+    code: |
+      env.close
+      begin
+        env.reset
+      rescue Gym::Error => e
+        puts e.message
+      end
+    output: |
+      The environment is closed
+exercise:
+  text:
+    pl: |
+      Utwórz `FetchReach-v4` jeszcze raz, zacznij epizod z ziarnem 42 i wykonaj 10 razy akcję, która przesuwa chwytak w górę
+      (oś z). Wypisz, o ile centymetrów się podniósł: jego położenie to `observation[:achieved_goal]`.
+    en: |
+      Create `FetchReach-v4` again, start an episode with seed 42 and perform the action that moves the gripper up (the z axis)
+      10 times. Print by how many centimeters it went up: its position is `observation[:achieved_goal]`.
+  code: |
+    env = Gym.make('FetchReach-v4')
+    observation, = env.reset(seed: 42)
+    start = observation[:achieved_goal][2].item
+    10.times { observation, = env.step([0.0, 0.0, 1.0, 0.0]) }
+    puts (100 * (observation[:achieved_goal][2].item - start)).round
+    env.close
+  output: |
+    33

@@ -1,0 +1,103 @@
+id: seeds
+level: basic
+title: { pl: Ziarno i powtarzalność, en: Seeds and repeatability }
+summary:
+  pl: Powtórz dokładnie ten sam epizod i dowiedz się, skąd biorą się różnice między epizodami.
+  en: Repeat exactly the same episode and learn where the differences between episodes come from.
+steps:
+  - title: { pl: To samo ziarno i ten sam cel, en: The same seed and the same goal }
+    text:
+      pl: |
+        Położenie początkowe i cel są losowe. Ziarno (`seed`) ustala losowanie, więc dwa wywołania `reset` z tym samym ziarnem
+        dają identyczny początek. `Tensors.floats` zamienia tensor z celem na tablicę liczb Ruby.
+      en: |
+        The initial position and the goal are random. The seed fixes the draw, so two calls of `reset` with the same seed give an
+        identical start. `Tensors.floats` turns the tensor with the goal into an array of Ruby numbers.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('FetchReach-v4')
+      goal = ->(seed) { Gym::Tensors.floats(env.reset(seed: seed).first[:desired_goal]).map { |value| value.round(3) } }
+      p goal.call(7)
+      p goal.call(7)
+      p goal.call(8)
+    output: |
+      [1.379, 0.868, 0.617]
+      [1.379, 0.868, 0.617]
+      [1.29, 0.895, 0.48]
+  - title: { pl: Reset bez ziarna, en: A reset without a seed }
+    text:
+      pl: |
+        Ziarno podaj raz, na początku. Kolejne `reset` bez ziarna losują dalej z tego samego generatora: każdy epizod jest inny,
+        ale cała ich seria jest powtarzalna.
+      en: |
+        Give the seed once, at the beginning. Later calls of `reset` without a seed continue with the same generator: every episode
+        is different, but the whole series is repeatable.
+    code: |
+      series = lambda do
+        [goal.call(7), goal.call(nil), goal.call(nil)]
+      end
+      first = series.call
+      p first.uniq.size
+      p first == series.call
+      env.close
+    output: |
+      3
+      true
+  - title: { pl: Cały przebieg, en: The whole run }
+    text:
+      pl: |
+        Symulacja sama nie losuje niczego. To samo ziarno i te same akcje dają więc ten sam przebieg, co do ostatniego bitu.
+        Losowe akcje mają osobne ziarno, w `action_space`.
+      en: |
+        The simulation itself draws nothing at random. The same seed and the same actions therefore give the same run, down to the
+        last bit. Random actions have a separate seed, in `action_space`.
+    code: |
+      def walk(seed)
+        env = Gym.make('Ant-v5')
+        env.reset(seed: seed)
+        env.action_space.seed(seed)
+        observation = nil
+        50.times { observation, = env.step(env.action_space.sample) }
+        env.close
+        Gym::Tensors.floats(observation)
+      end
+
+      p walk(1) == walk(1)
+      p walk(1) == walk(2)
+    output: |
+      true
+      false
+  - title: { pl: Własne losowanie, en: Your own random numbers }
+    text:
+      pl: |
+        Klasa `Generator` to generator używany przez środowiska. Daje te same liczby co `numpy.random.default_rng` w Pythonie,
+        dlatego epizody z tym samym ziarnem są takie same jak w bibliotece Gymnasium-Robotics.
+      en: |
+        The `Generator` class is the generator used by environments. It gives the same numbers as `numpy.random.default_rng` in
+        Python, which is why episodes with the same seed are the same as in the Gymnasium-Robotics library.
+    code: |
+      random = Gym::Generator.new(42)
+      p random.uniform.round(6)
+      p random.integers(0, 10)
+      p random.choice(%w[push slide reach])
+    output: |
+      0.773956
+      6
+      "slide"
+exercise:
+  text:
+    pl: |
+      Ile różnych celów wylosuje `FetchPush-v4` dla ziaren od 0 do 9? Zbierz cele do tablicy i wypisz liczbę różnych.
+    en: |
+      How many different goals does `FetchPush-v4` draw for seeds from 0 to 9? Collect the goals in an array and print the number
+      of different ones.
+  code: |
+    push = Gym.make('FetchPush-v4')
+    goals = Array.new(10) { |seed| Gym::Tensors.floats(push.reset(seed: seed).first[:desired_goal]) }
+    p goals.uniq.size
+    push.close
+  output: |
+    10

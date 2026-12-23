@@ -1,0 +1,94 @@
+id: own-maze
+level: basic
+title: { pl: Własny labirynt, en: Your own maze }
+summary:
+  pl: Narysuj mapę, wczytaj ją i zobacz ją w symulacji.
+  en: Draw a map, load it and see it in the simulation.
+steps:
+  - title: { pl: Narysuj mapę, en: Draw a map }
+    text:
+      pl: |
+        Mapę najłatwiej zapisać jako rysunek. Oprócz `1` i `0` możesz użyć liter: `r` to możliwy start, `g` możliwy cel, a `c` jedno
+        i drugie. Brzeg musi być ścianą, a wszystkie wiersze równej długości.
+      en: |
+        The easiest way to write a map is a drawing. Besides `1` and `0` you can use letters: `r` is a possible start, `g` a possible
+        goal and `c` both. The border must be a wall, and all rows must have the same length.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      MAP = <<~TEXT.split.map(&:chars)
+        1111111
+        1r00001
+        1111101
+        1000001
+        1011111
+        10000g1
+        1111111
+      TEXT
+      p MAP.size
+      p MAP.map(&:size).uniq
+    output: |
+      7
+      [7]
+  - title: { pl: Utwórz środowisko, en: Create the environment }
+    text:
+      pl: |
+        Mapę podajemy w opcji `maze_map`. Gem buduje z niej model MuJoCo: każda ściana to osobny klocek. Na mapie jest jedno pole
+        startu i jedno celu, więc każdy epizod zaczyna się w tym samym polu.
+      en: |
+        We pass the map in the `maze_map` option. The gem builds a MuJoCo model from it: every wall is a separate block. The map has
+        one start and one goal, so every episode starts in the same cell.
+    code: |
+      env = Gym.make('PointMaze_UMaze-v3', maze_map: MAP, render_mode: 'rgb_array', width: 400, height: 400,
+                                           default_camera_config: { distance: 10.0, elevation: -90.0 })
+      maze = env.unwrapped.maze
+      observation, = env.reset(seed: 0)
+      p maze.xy_to_cell(Gym::Tensors.floats(observation[:achieved_goal]))
+      p maze.xy_to_cell(Gym::Tensors.floats(observation[:desired_goal]))
+    output: |
+      [1, 1]
+      [5, 5]
+  - title: { pl: Zobacz labirynt, en: See the maze }
+    text:
+      pl: Kamera ustawiona pionowo w dół pokazuje całą mapę. Zielona kulka to robot, a czerwona to cel.
+      en: A camera pointing straight down shows the whole map. The green ball is the robot, and the red one is the goal.
+    code: |
+      Gym::Rendering.save_png(env.render, 'own_maze.png')
+      env.close
+    image:
+      file: own_maze.png
+      alt: { pl: Własny labirynt widziany z góry, en: Your own maze seen from above }
+  - title: { pl: Mrówka w tym samym labiryncie, en: An ant in the same maze }
+    text:
+      pl: |
+        Tę samą mapę przyjmuje `AntMaze`. Tam porusza się czworonożna mrówka, a pola są cztery razy większe, bo ona sama jest większa.
+        To znacznie trudniejsze zadanie: robot musi najpierw nauczyć się chodzić.
+      en: |
+        `AntMaze` accepts the same map. There a four-legged ant moves around, and the cells are four times larger, because the ant is
+        larger too. This is a much harder task: the robot first has to learn to walk.
+    code: |
+      ant = Gym.make('AntMaze_UMaze-v5', maze_map: MAP)
+      ant.reset(seed: 0)
+      p ant.unwrapped.maze.scale
+      p ant.action_space.shape
+      ant.close
+    output: |
+      4.0
+      [8]
+exercise:
+  text:
+    pl: |
+      Wczytaj mapę z literówką: zamień w `MAP` pole startu `r` na `x`. Przechwyć błąd `ArgumentError` i wypisz jego treść.
+    en: |
+      Load a map with a mistake: replace the start cell `r` in `MAP` with `x`. Rescue the `ArgumentError` and print its message.
+  code: |
+    broken = MAP.map { |row| row.map { |cell| cell == 'r' ? 'x' : cell } }
+    begin
+      Gym.make('PointMaze_UMaze-v3', maze_map: broken)
+    rescue ArgumentError => e
+      puts e.message
+    end
+  output: |
+    Unknown maze cells: x

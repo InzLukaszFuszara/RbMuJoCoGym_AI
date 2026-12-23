@@ -1,0 +1,94 @@
+id: spaces
+level: basic
+title: { pl: Przestrzenie akcji i obserwacji, en: Action and observation spaces }
+summary:
+  pl: Sprawdź, jakie akcje przyjmuje robot i jakie dane zwraca środowisko.
+  en: Check which actions a robot accepts and what data an environment returns.
+steps:
+  - title: { pl: Przestrzeń akcji, en: The action space }
+    text:
+      pl: |
+        Każde środowisko opisuje dozwolone akcje. `Box` to tablica liczb o podanym kształcie, w której każda liczba ma dolną
+        i górną granicę. Wahadło na wózku ma jedną akcję, czyli siłę działającą na wózek.
+      en: |
+        Every environment describes the allowed actions. A `Box` is an array of numbers of a given shape, where each number has
+        a lower and an upper bound. The pendulum on a cart has one action: the force applied to the cart.
+    code: |
+      require 'rbmujocogym_ai'
+
+      Gym = RbMuJoCoGymAI
+
+      env = Gym.make('InvertedPendulum-v5')
+      space = env.action_space
+      p space
+      p space.shape
+      p [space.low, space.high]
+    output: |
+      Box(-3.0, 3.0, [1], float32)
+      [1]
+      [[-3.0], [3.0]]
+  - title: { pl: Losowa akcja, en: A random action }
+    text:
+      pl: |
+        `sample` losuje akcję z całej przestrzeni. To najprostszy sposób, żeby poruszyć nieznanym robotem. `seed` ustala ziarno,
+        dzięki czemu losowanie da się powtórzyć.
+      en: |
+        `sample` draws an action from the whole space. It is the simplest way to move an unknown robot. `seed` sets the seed so
+        that the draw can be repeated.
+    code: |
+      space.seed(1)
+      first = space.sample
+      space.seed(1)
+      second = space.sample
+      p first.sizes
+      p first.item == second.item
+      p space.contains?(first)
+    output: |
+      [1]
+      true
+      true
+  - title: { pl: Akcja poza granicami, en: An action out of bounds }
+    text:
+      pl: |
+        `contains?` sprawdza, czy akcja jest dozwolona, a `clip` sprowadza ją do granic. Warto tak robić z akcjami, które liczysz
+        ze wzoru.
+      en: |
+        `contains?` checks whether an action is allowed, and `clip` brings it back within the bounds. This is useful for actions
+        that you compute with a formula.
+    code: |
+      p space.contains?([10.0])
+      p space.clip([10.0]).item
+      env.close
+    output: |
+      false
+      3.0
+  - title: { pl: Przestrzeń obserwacji, en: The observation space }
+    text:
+      pl: |
+        Obserwacje też mają swoją przestrzeń. W środowisku z celem jest to `Dict`, czyli kilka nazwanych przestrzeni. Granice
+        obserwacji są zwykle nieskończone, bo położenia i prędkości nie mają z góry znanego zakresu.
+      en: |
+        Observations have a space as well. In an environment with a goal it is a `Dict`: several named spaces. The bounds of
+        observations are usually infinite, because positions and velocities have no range known in advance.
+    code: |
+      arm = Gym.make('FetchReach-v4')
+      p arm.observation_space.keys
+      p arm.observation_space[:observation].shape
+      p arm.observation_space[:desired_goal]
+      arm.close
+    output: |
+      [:observation, :achieved_goal, :desired_goal]
+      [10]
+      Box(-Infinity, Infinity, [3], float64)
+exercise:
+  text:
+    pl: Ile liczb ma akcja i obserwacja humanoida (`Humanoid-v5`)? Wypisz oba kształty.
+    en: How many numbers are in the action and in the observation of the humanoid (`Humanoid-v5`)? Print both shapes.
+  code: |
+    humanoid = Gym.make('Humanoid-v5')
+    p humanoid.action_space.shape
+    p humanoid.observation_space.shape
+    humanoid.close
+  output: |
+    [17]
+    [348]
