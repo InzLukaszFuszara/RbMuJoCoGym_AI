@@ -2,8 +2,8 @@
 
 require 'test_helper'
 
-# Testy używają emulatora, chyba że RBROS2_BACKEND wskazuje ros2.
-if RUBY_VERSION >= '3.2'
+# Testy używają emulatora, chyba że RBROS2_BACKEND wskazuje ros2. Emulator wymaga Ruby 3.2, a gem rbros2 – 3.1.
+if RUBY_VERSION >= '3.2' || ENV['RBROS2_BACKEND'] == 'ros2'
   ENV['RBROS2_BACKEND'] ||= 'emulator'
   require 'rbmujocogym_ai/ros2'
 

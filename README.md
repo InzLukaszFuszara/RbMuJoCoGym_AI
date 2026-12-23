@@ -26,9 +26,12 @@ gem install rbmujocogym_ai
 
 | System | Stan |
 | --- | --- |
-| Ubuntu 24.04 x86_64 i ARM64 | wszystkie testy na Ruby 3.1, 3.3, 3.4 i 4.0 |
-| Windows x86_64, Ruby 3.4 z MSVC (`x64-mswin64`) | testy bez obrazu i zbiorów danych |
+| Ubuntu 24.04 x86_64 i ARM64 | wszystkie testy na Ruby 3.1, 3.2, 3.3, 3.4 i 4.0 |
+| Windows x86_64, Ruby 3.1–4.0 z MSVC (`x64-mswin64`) | testy bez obrazu i zbiorów danych |
 | macOS | nie działa, bo nie obsługuje go rbtorch_ai |
+
+Gem działa tak samo na każdej wersji Ruby od 3.1 do 4.0. Wyjątkiem jest `rbros2_emulator`, który wymaga Ruby 3.2. Na 3.1
+warstwa ROS 2 działa z prawdziwym ROS 2 i gemem rbros2 1.3.2.
 
 Do rysowania obrazu potrzebna jest jedna z bibliotek OpenGL: EGL, GLFW albo OSMesa. Okno na żywo wymaga GLFW i ekranu.
 Zbiory danych wymagają biblioteki HDF5 (`apt install libhdf5-dev` albo `brew install hdf5`).

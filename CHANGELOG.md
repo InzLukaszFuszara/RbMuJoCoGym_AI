@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.0.1
+
+- Sprawdzona zgodność z każdą wersją Ruby od 3.1 do 4.0: testy na Linuksie, Windows i z ROS 2, wszystkie przykłady oraz
+  czysta instalacja.
+- `ruby -w` nie zgłasza już ostrzeżeń o zmianie definicji metod przy pierwszym kroku symulacji.
+
 ## 1.0.0
 
 Pierwsza wersja na rubygems.org.

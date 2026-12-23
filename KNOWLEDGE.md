@@ -45,7 +45,9 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 - Każda wersja ma przykład w katalogu `examples`, który naprawdę uczy albo pokazuje nową część. Wyniki w README pochodzą
   z uruchomienia.
 - Interfejs graficzny ma też test wizualny według [VISUAL.md](VISUAL.md).
-- Kod działa z Ruby 3.1 i nowszymi. Komentarze i dokumentacja są po polsku, a komunikaty błędów po angielsku.
+- Kod działa z każdą wersją Ruby od 3.1 do 4.0 i nie wywołuje ostrzeżeń `ruby -w`. CI sprawdza na każdej z nich testy,
+  przykłady (`examples`) i czystą instalację. Nowa wersja Ruby trafia do list w `ci.yml`.
+- Komentarze i dokumentacja są po polsku, a komunikaty błędów po angielsku.
 
 ### Praca nad zmianami
 
