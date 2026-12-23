@@ -5,11 +5,13 @@ module RbMuJoCoGymAI
     # Kulka na płaszczyźnie. Akcja to siła w osiach x i y, obserwacja to położenie i prędkość.
     class PointEnv < MujocoEnv
       MAX_SPEED = 5.0
+      private_constant :MAX_SPEED
 
       def initialize(model_path: RbMuJoCoGymAI.asset('point', 'point.xml'))
         super(model_path, frame_skip: 1, observation_size: 4)
       end
 
+      # Akcja to siła na kulkę. Prędkość jest ograniczona do 5 m/s.
       def advance(action)
         action = Vec.clip(action_values(action), -1.0, 1.0)
         set_state(simulation.qpos.to_a, Vec.clip(simulation.qvel.to_a, -MAX_SPEED, MAX_SPEED))

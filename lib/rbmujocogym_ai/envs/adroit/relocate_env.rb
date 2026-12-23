@@ -4,12 +4,14 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń podnosi piłkę i przenosi ją do celu.
     class AdroitRelocateEnv < AdroitEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 1.5, azimuth: 90.0 }.freeze
       BALL = 'Object'
       TARGET = 'target'
       BALL_JOINTS = %w[OBJTx OBJTy OBJTz].freeze
       BALL_RANGE = [[-0.15, -0.15], [0.15, 0.3]].freeze
       TARGET_RANGE = [[-0.2, -0.2, 0.15], [0.2, 0.2, 0.35]].freeze
+      private_constant :BALL, :TARGET, :BALL_JOINTS, :BALL_RANGE, :TARGET_RANGE
 
       def initialize(reward_type: 'dense')
         super('adroit_relocate.xml', observation_size: 39, reward_type: reward_type)

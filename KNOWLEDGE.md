@@ -58,6 +58,20 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 - MuJoCo przy niektórych błędach kończy cały proces, więc brak wiersza `runs` w wyniku testów oznacza przerwanie, a nie
   sukces.
 
+### Publiczne API i dokumentacja
+
+- Zasady zgodności wersji są w [README.md](README.md#zgodność-kolejnych-wersji). Zmiana, która je łamie, wymaga 2.0.0.
+- Każda publiczna klasa, metoda i stała ma opis. Rzeczy pomocnicze są prywatne (`private_constant`) albo mają `@private`.
+  Sprawdza to test, a dokumentację tworzy `bundle exec rake docs`.
+- Kod z README.md i [TUTORIAL.md](TUTORIAL.md) wykonują testy, razem z porównaniem wyniku.
+
+### Wydanie
+
+1. Numer w `lib/rbmujocogym_ai/version.rb` i README, opis w CHANGELOG.md, zielone CI na `main`.
+2. `gem build rbmujocogym_ai.gemspec` i próba w pustym katalogu gemów.
+3. `gem push rbmujocogym_ai-WERSJA.gem`, tag `vWERSJA` i wydanie na GitHubie. Robi to właściciel, bo potrzebne jest konto
+   RubyGems z MFA. Opublikowanej wersji nie można podmienić.
+
 ## VISUAL.md
 
 [VISUAL.md](VISUAL.md) opisuje, jak testować interfejs graficzny. Przeczytaj go przed zmianą okna, kamery, znaczników

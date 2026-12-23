@@ -6,6 +6,8 @@ module RbMuJoCoGymAI
     # z parametrem use_sim_time.
     #
     # Czas biegnie dalej także po reset, bo cofnięcie zegara zakłóca timery i bufory tf2 w innych węzłach.
+    #
+    # @private
     class SimClock
       TYPE = 'rosgraph_msgs/msg/Clock'
       SECOND = 1_000_000_000

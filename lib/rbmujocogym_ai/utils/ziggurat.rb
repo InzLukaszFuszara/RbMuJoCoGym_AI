@@ -2,6 +2,8 @@
 
 module RbMuJoCoGymAI
   # Tablice metody ziggurat dla rozkładu normalnego (Marsaglia i Tsang, 256 warstw), takie jak w NumPy.
+  #
+  # @private
   module Ziggurat
     RADIUS = 3.6541528853610087963519472518
     AREA = (RADIUS * Math.exp(-0.5 * RADIUS * RADIUS)) + (Math.sqrt(Math::PI / 2) * Math.erfc(RADIUS / Math.sqrt(2)))

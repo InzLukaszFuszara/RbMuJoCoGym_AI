@@ -22,6 +22,7 @@ module RbMuJoCoGymAI
         @options = options
       end
 
+      # Odtwarza cały epizod i zwraca Comparison. Blok dostaje numer i wynik każdego kroku.
       def run
         observation, = @env.reset(seed: @seed, options: @options)
         result = Comparison.new(steps: 0, initial_error: observation_error(observation, 0), reward_error: 0.0)

@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Datasets
     # Typy, rozmiary i pamięć, których wymagają funkcje libhdf5 przy odczycie i zapisie wartości HDF5Values.
+    #
+    # @private
     module HDF5Types
       LIBRARY = HDF5Library
       private_constant :LIBRARY

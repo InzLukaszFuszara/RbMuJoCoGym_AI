@@ -4,9 +4,11 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń obraca długopis do zadanego ustawienia.
     class AdroitPenEnv < AdroitEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 1.0, azimuth: -45.0 }.freeze
       PEN = 'Object'
       CENTER = 'eps_ball'
+      private_constant :PEN, :CENTER
 
       def initialize(reward_type: 'dense')
         @pen_length = @target_length = 1.0

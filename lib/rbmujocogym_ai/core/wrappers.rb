@@ -5,13 +5,19 @@ module RbMuJoCoGymAI
   module Wrappers
     # Klasa bazowa nakładek; env to opakowane środowisko.
     class Wrapper < SimpleDelegator
+      # Opakowane środowisko.
       def env = __getobj__
+
+      # Środowisko bez żadnego opakowania.
       def unwrapped = env.unwrapped
     end
 
     # Rysuje klatkę w oknie po każdym reset i step.
     class HumanRendering < Wrapper
+      # Reset i odświeżenie okna.
       def reset(seed: nil, options: nil) = env.reset(seed: seed, options: options).tap { env.render }
+
+      # Krok i odświeżenie okna.
       def step(action) = env.step(action).tap { env.render }
     end
 
@@ -19,6 +25,7 @@ module RbMuJoCoGymAI
     # [kanały, wysokość, szerokość]: 3 kanały kolorów od 0 do 1, 1 kanał głębi albo 4 kanały dla rgbd_tuple.
     # Obserwacja, która była tensorem, trafia pod klucz :observation.
     class PixelObservation < Wrapper
+      # Liczba kanałów obrazu w każdym trybie.
       CHANNELS = { 'rgb_array' => 3, 'depth_array' => 1, 'rgbd_tuple' => 4 }.freeze
 
       attr_reader :observation_space
@@ -35,11 +42,13 @@ module RbMuJoCoGymAI
                                                                                              dtype: :float32)))
       end
 
+      # Reset z obrazem w obserwacji.
       def reset(seed: nil, options: nil)
         observation, info = env.reset(seed: seed, options: options)
         [with_pixels(observation), info]
       end
 
+      # Krok z obrazem w obserwacji.
       def step(action)
         observation, *rest = env.step(action)
         [with_pixels(observation), *rest]
@@ -72,6 +81,7 @@ module RbMuJoCoGymAI
         @max_episode_steps = max_episode_steps
       end
 
+      # Reset, który zeruje licznik kroków.
       def reset(seed: nil, options: nil)
         @elapsed_steps = 0
         env.reset(seed: seed, options: options)

@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Envs
     # Podziały robotów z MaMuJoCo: Robots.factorization('Ant', '4x2').
+    #
+    # @private
     module Robots
       # Nazwy stawów połączonych krawędzią, a potem podział na agentów dla każdej konfiguracji.
       CHEETAH_EDGES = %w[bfoot-bshin bshin-bthigh bthigh-fthigh fthigh-fshin fshin-ffoot].freeze

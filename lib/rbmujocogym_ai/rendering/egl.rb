@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Rendering
     # Funkcje biblioteki EGL i ekran wirtualny wspólny dla wszystkich kontekstów.
+    #
+    # @private
     module EGL
       extend FFI::Library
 
@@ -83,6 +85,8 @@ module RbMuJoCoGymAI
     end
 
     # Rysowanie bez ekranu, na karcie graficznej, jeśli jest jej sterownik.
+    #
+    # @private
     class EGLContext < GLContext
       # MuJoCo tworzy własny bufor obrazu, więc rozmiar nie jest tu potrzebny.
       def initialize(_width, _height)

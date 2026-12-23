@@ -4,10 +4,12 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń naciska klamkę i otwiera drzwi.
     class AdroitDoorEnv < AdroitEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 1.5, azimuth: 90.0 }.freeze
       HANDLE = 'S_handle'
       OPEN_ANGLE = 1.35
       POSITION_RANGE = [[-0.3, 0.25, 0.252], [-0.2, 0.35, 0.35]].freeze
+      private_constant :HANDLE, :OPEN_ANGLE, :POSITION_RANGE
 
       def initialize(reward_type: 'dense')
         super('adroit_door.xml', observation_size: 39, reward_type: reward_type)

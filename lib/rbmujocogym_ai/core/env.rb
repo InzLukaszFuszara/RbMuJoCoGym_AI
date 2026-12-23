@@ -25,8 +25,16 @@ module RbMuJoCoGymAI
     # Zwalnia pamięć symulacji. Można wywołać wielokrotnie.
     def close; end
 
+    # Tryb obrazu z make; nil, gdy środowisko nie rysuje.
+    def render_mode = nil
+
+    # Obraz bieżącego stanu. Środowiska z symulacją dostają tę metodę z modułu Rendering::Renderable.
+    def render(*) = raise(NotImplementedError, "#{self.class}#render")
+
+    # Środowisko bez nakładek.
     def unwrapped = self
 
+    # Krótki opis z identyfikatorem środowiska.
     def inspect = "#<#{self.class}#{" #{spec.id}" if spec}>"
 
     private

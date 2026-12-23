@@ -20,6 +20,7 @@ module RbMuJoCoGymAI
         @episodes = []
       end
 
+      # Zamyka poprzedni epizod i zaczyna nowy. Bez `seed` losuje ziarno, żeby epizod dało się odtworzyć.
       def reset(seed: nil, options: nil)
         finish(truncated: true)
         seed ||= SecureRandom.random_number(2**63)

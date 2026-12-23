@@ -6,6 +6,7 @@ module RbMuJoCoGymAI
   # Nagrodę można policzyć ponownie dla innego celu, także dla całego wsadu tensorów [n, rozmiar celu].
   # Korzysta z tego Hindsight Experience Replay.
   class GoalEnv < Env
+    # Klucze obserwacji środowiska z celem.
     GOAL_KEYS = %i[observation achieved_goal desired_goal].freeze
 
     def reset(seed: nil, options: nil)
@@ -19,7 +20,10 @@ module RbMuJoCoGymAI
       raise(NotImplementedError, "#{self.class}#compute_reward")
     end
 
+    # Czy stan kończy zadanie. Domyślnie nigdy.
     def compute_terminated(_achieved_goal, _desired_goal, _info = {}) = false
+
+    # Czy epizod ma być przerwany. Domyślnie nigdy.
     def compute_truncated(_achieved_goal, _desired_goal, _info = {}) = false
 
     private

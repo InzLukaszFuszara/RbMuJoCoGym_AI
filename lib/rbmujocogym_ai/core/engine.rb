@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   # Funkcje MuJoCo wywoływane w każdym kroku. Wołane są bezpośrednio, z adresami modelu i stanu, bo ogólne wywołanie
   # przez MuJoCo::Native trwa kilka mikrosekund, czyli w małych modelach tyle co sam krok symulacji.
+  #
+  # @private
   module Engine
     FUNCTIONS = {
       step: [:mj_step, :void, %i[pointer pointer]],

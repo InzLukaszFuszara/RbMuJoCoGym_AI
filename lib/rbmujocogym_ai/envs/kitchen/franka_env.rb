@@ -4,9 +4,11 @@ module RbMuJoCoGymAI
   module Envs
     # Ramię Franka Panda sterowane prędkościami dziewięciu stawów. Odczyty stawów zawierają szum czujników.
     class FrankaEnv < MujocoEnv
+      # Liczba stawów robota razem z palcami chwytaka.
       JOINTS = 9
       MAX_VELOCITY = 2.0
       LIMITS = %w[pos_bound vel_bound pos_noise_amp vel_noise_amp].freeze
+      private_constant :MAX_VELOCITY, :LIMITS
 
       # Amplitudy szumu położeń i prędkości wszystkich stawów modelu.
       attr_reader :position_noise, :velocity_noise
@@ -21,6 +23,7 @@ module RbMuJoCoGymAI
         @action_space = Spaces::Box.new(-1.0, 1.0, shape: [JOINTS])
       end
 
+      # Akcja to prędkości stawów, ograniczone do dozwolonych położeń. Nagrodę liczy KitchenEnv.
       def advance(action)
         simulate(feasible_control(Vec.scale(Vec.clip(action_values(action), -1.0, 1.0), MAX_VELOCITY)))
         [0.0, false, false, {}]

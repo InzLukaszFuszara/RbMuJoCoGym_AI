@@ -3,9 +3,44 @@
 module RbMuJoCoGymAI
   # Środowiska oparte na symulacji MuJoCo.
   module Envs
-    # Wspólna część środowisk z symulacją: dostęp do niej, czas kroku, obraz i zamykanie.
-    module Simulated
+    # Rodzaj nagrody: 'sparse' (rzadka) albo 'dense' (gęsta).
+    module RewardType
+      # Dozwolone wartości `reward_type`.
+      REWARD_TYPES = %w[sparse dense].freeze
+
+      # Wybrany rodzaj nagrody jako napis.
+      attr_reader :reward_type
+
+      private
+
+      def reward_type=(value)
+        @reward_type = value.to_s.downcase
+        return if REWARD_TYPES.include?(@reward_type)
+
+        raise ArgumentError, "Unknown reward type #{value.inspect}, expected one of #{REWARD_TYPES.join(', ')}"
+      end
+
+      def sparse? = reward_type == 'sparse'
+    end
+
+    # Interfejs wspólny dla wszystkich środowisk gema: obraz i dostęp do symulacji. Klasa ma metody simulation,
+    # dt i frame_skip.
+    module SimulationAccess
       include Rendering::Renderable
+
+      # Model MuJoCo (MuJoCo::MjModel).
+      def model = simulation.model
+
+      # Stan MuJoCo (MuJoCo::MjData).
+      def data = simulation.data
+    end
+
+    # Środowisko, które ma własną symulację: czas kroku i zwalnianie pamięci.
+    module Simulated
+      include SimulationAccess
+
+      # Liczba kroków symulacji w jednym kroku środowiska.
+      attr_reader :frame_skip
 
       # Symulacja; po close zgłasza błąd zamiast czytać zwolnioną pamięć.
       def simulation
@@ -14,12 +49,10 @@ module RbMuJoCoGymAI
         @simulation
       end
 
-      def model = simulation.model
-      def data = simulation.data
-
       # Czas jednego kroku środowiska w sekundach.
       def dt = simulation.timestep * @frame_skip
 
+      # Zwalnia obraz i symulację.
       def close
         super
         @simulation.close
@@ -27,10 +60,12 @@ module RbMuJoCoGymAI
     end
 
     # Odpowiednik gymnasium.envs.mujoco.MujocoEnv: krok ustawia sterowanie i wykonuje frame_skip kroków symulacji.
+    #
+    # Klasa pochodna definiuje advance, observation_values i prywatną reset_model. Może też zmienić prywatną reset_info
+    # (info po reset) i stałą CAMERA. W advance pomagają prywatne action_values (akcja jako tablica) i simulate
+    # (sterowanie i kroki symulacji). Te nazwy są częścią publicznego API, a przykład jest w TUTORIAL.md.
     class MujocoEnv < Env
       include Simulated
-
-      attr_reader :frame_skip
 
       # Położenia i prędkości, od których zaczyna się epizod.
       attr_accessor :init_qpos, :init_qvel
@@ -46,6 +81,7 @@ module RbMuJoCoGymAI
         @action_space = Spaces::Box.new(low, high, dtype: :float32)
       end
 
+      # Zaczyna epizod. Zwraca `[observation, info]`.
       def reset(seed: nil, options: nil)
         super
         simulation.reset_data
@@ -53,6 +89,7 @@ module RbMuJoCoGymAI
         [observation, reset_info]
       end
 
+      # Wykonuje akcję. Zwraca `[observation, reward, terminated, truncated, info]`.
       def step(action)
         results = advance(action)
         [observation, *results]
@@ -61,6 +98,7 @@ module RbMuJoCoGymAI
       # Krok bez obserwacji. Zwraca [nagroda, terminated, truncated, info].
       def advance(_action) = raise(NotImplementedError, "#{self.class}#advance")
 
+      # Ustawia położenia i prędkości, po czym przelicza symulację.
       def set_state(positions, velocities) = simulation.set_state(positions, velocities)
 
       # Bieżąca obserwacja jako tensor.

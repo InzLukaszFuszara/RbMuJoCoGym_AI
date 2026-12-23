@@ -2,6 +2,8 @@
 
 module RbMuJoCoGymAI
   # Rejestruje środowiska pod identyfikatorami z Gymnasium-Robotics.
+  #
+  # @private
   module Registration
     REWARDS = { '' => 'sparse', 'Dense' => 'dense' }.freeze
     FETCH = { 'FetchReach' => Envs::FetchReachEnv, 'FetchPush' => Envs::FetchPushEnv,

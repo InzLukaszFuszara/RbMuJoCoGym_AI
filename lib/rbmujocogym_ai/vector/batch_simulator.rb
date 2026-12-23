@@ -7,6 +7,8 @@ module RbMuJoCoGymAI
   # więc liczą naprawdę równolegle. Wyniki są takie same jak ze zwykłych kroków, co do bitu.
   #
   # Stan każdej symulacji jest kopiowany do wspólnego zestawu, a po krokach wraca do niej cała struktura mjData.
+  #
+  # @private
   class BatchSimulator
     STATE = MuJoCo::MJSTATE_INTEGRATION
     SIZES = %i[nq nv nu na nbody njnt ngeom nsite nmocap neq nsensordata ntendon].freeze

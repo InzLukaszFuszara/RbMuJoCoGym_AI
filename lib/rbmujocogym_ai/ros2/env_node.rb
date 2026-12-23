@@ -17,11 +17,13 @@ module RbMuJoCoGymAI
     #   node = RbMuJoCoGymAI::Ros2::EnvNode.new(RbMuJoCoGymAI.make('FetchReach-v4'))
     #   RbROS2.spin(node.node)
     class EnvNode
+      # Typ wiadomości z akcją i obserwacjami.
       ARRAY = 'std_msgs/msg/Float64MultiArray'
       SCALARS = { reward: 'std_msgs/msg/Float64', terminated: 'std_msgs/msg/Bool', truncated: 'std_msgs/msg/Bool',
                   success: 'std_msgs/msg/Bool' }.freeze
       JOINT_STATE = 'sensor_msgs/msg/JointState'
       SINGLE_JOINTS = [MuJoCo::MJJNT_HINGE, MuJoCo::MJJNT_SLIDE].freeze
+      private_constant :SCALARS, :JOINT_STATE, :SINGLE_JOINTS
 
       # Węzeł RbROS2::Node do przekazania executorowi oraz środowisko.
       attr_reader :node, :env

@@ -20,6 +20,7 @@ module RbMuJoCoGymAI
         'robot0:THJ3' => 0.5506291436028695, 'robot0:THJ2' => -0.014515151997119306,
         'robot0:THJ1' => -0.0015229223564485414, 'robot0:THJ0' => -0.7894883021600622
       }.freeze
+      private_constant :FINGERTIPS, :THUMB, :INITIAL_QPOS
 
       def initialize(reward_type: 'sparse', distance_threshold: 0.01, relative_control: false,
                      initial_qpos: INITIAL_QPOS)

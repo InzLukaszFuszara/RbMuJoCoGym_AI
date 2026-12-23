@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Envs
     # Obserwacja jednego agenta: ustalona raz lista miejsc w stanie symulacji, z których pochodzą kolejne liczby.
+    #
+    # @private
     class AgentObservation
       # Liczba wartości na jedną część ciała.
       BODY_SIZES = { cinert: 10, cvel: 6, cfrc_ext: 6 }.freeze

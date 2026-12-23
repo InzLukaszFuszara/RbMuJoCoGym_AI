@@ -5,6 +5,8 @@ module RbMuJoCoGymAI
     # Rysuje symulację w wybranych trybach. Zasoby OpenGL tworzy przy pierwszym obrazie w danym trybie.
     #
     # Rysowana jest kopia stanu, więc znaczniki celu ani kamera nie zmieniają wyników symulacji.
+    #
+    # @private
     class Renderer
       attr_reader :options
 

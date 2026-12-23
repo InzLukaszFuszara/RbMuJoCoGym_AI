@@ -6,7 +6,10 @@ module RbMuJoCoGymAI
     class Dataset
       include Enumerable
 
+      # Nazwa pliku z opisem zbioru.
       METADATA = 'metadata.json'
+
+      # Nazwa pliku z epizodami.
       EPISODES = 'main_data.hdf5'
 
       attr_reader :directory, :metadata
@@ -19,10 +22,19 @@ module RbMuJoCoGymAI
         raise FormatError, "Unsupported data format #{format}, expected hdf5" unless format == 'hdf5'
       end
 
+      # Identyfikator zbioru, np. `D4RL/pen/human-v2`.
       def id = metadata['dataset_id']
+
+      # Liczba epizodów.
       def size = metadata.fetch('total_episodes')
+
+      # Liczba kroków we wszystkich epizodach.
       def total_steps = metadata.fetch('total_steps')
+
+      # Przestrzeń obserwacji zapisana w zbiorze.
       def observation_space = @observation_space ||= read_space('observation_space')
+
+      # Przestrzeń akcji zapisana w zbiorze.
       def action_space = @action_space ||= read_space('action_space')
 
       # Opis środowiska, z którego pochodzą dane: EnvSpec albo nil.
@@ -51,6 +63,7 @@ module RbMuJoCoGymAI
         self
       end
 
+      # Krótki opis z liczbą epizodów i kroków.
       def inspect = "#<#{self.class} #{id || directory}: #{size} episodes, #{total_steps} steps>"
 
       private

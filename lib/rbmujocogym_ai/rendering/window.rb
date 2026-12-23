@@ -4,6 +4,8 @@ module RbMuJoCoGymAI
   module Rendering
     # Okno z obrazem na żywo. Lewy przycisk myszy obraca kamerę, prawy ją przesuwa, kółko przybliża.
     # Tab przełącza kamery modelu, a Esc zamyka okno.
+    #
+    # @private
     class Window
       ZOOM_STEP = 0.05
 

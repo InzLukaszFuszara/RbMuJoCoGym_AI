@@ -7,3 +7,4 @@ vendor/
 *.gem
 MUJOCO_LOG.TXT
 __pycache__/
+/.yardoc/

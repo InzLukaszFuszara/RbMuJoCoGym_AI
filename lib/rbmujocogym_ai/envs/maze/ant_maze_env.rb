@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Mrówka w labiryncie z polami o boku 4 m. Jej położenie x i y jest tylko w :achieved_goal.
     class AntMazeEnv < MazeEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 4.0 }.freeze
 
       def initialize(maze_map: Maps::U_MAZE, **options)

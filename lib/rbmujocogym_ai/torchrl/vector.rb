@@ -24,11 +24,13 @@ module RbMuJoCoGymAI
         make_specs
       end
 
+      # Ziarno następnego resetu.
       def seed=(value)
         super
         @pending_seed = value
       end
 
+      # Reset w postaci oczekiwanej przez EnvBase z rbtorchrl_ai.
       def reset_env(dict)
         # Pierwszy reset obejmuje wszystkie środowiska, tak samo reset z nowym ziarnem.
         mask = dict&.get(RbTorchRLAI::Envs::RESET_KEY, nil) unless @pending_seed
@@ -37,12 +39,14 @@ module RbMuJoCoGymAI
         read(observations)
       end
 
+      # Krok w postaci oczekiwanej przez EnvBase z rbtorchrl_ai.
       def step_env(dict)
         observations, reward, terminated, truncated = source.step(dict.get(:action))
         read(observations).update(reward: reward.to(@dtype).unsqueeze(-1), terminated: terminated.unsqueeze(-1),
                                   truncated: truncated.unsqueeze(-1))
       end
 
+      # Zamyka wszystkie środowiska.
       def close = source.close
 
       private

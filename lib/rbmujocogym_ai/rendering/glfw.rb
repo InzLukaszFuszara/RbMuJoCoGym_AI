@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Rendering
     # Funkcje biblioteki GLFW, która otwiera okna. Potrzebuje ekranu.
+    #
+    # @private
     module GLFW
       extend FFI::Library
 
@@ -66,6 +68,8 @@ module RbMuJoCoGymAI
     end
 
     # Okno GLFW, domyślnie ukryte.
+    #
+    # @private
     class GLFWContext < GLContext
       attr_reader :window
 

@@ -4,13 +4,13 @@ module RbMuJoCoGymAI
   module Envs
     # Robot ma dojść do celu w labiryncie. Podklasa wybiera robota.
     class MazeEnv < GoalEnv
-      include Rendering::Renderable
+      include SimulationAccess
+      include RewardType
 
       # Odległość od celu w metrach, przy której jest on osiągnięty.
       GOAL_RADIUS = 0.45
-      REWARD_TYPES = %w[sparse dense].freeze
 
-      attr_reader :maze, :goal, :agent, :reward_type
+      attr_reader :maze, :goal, :agent
 
       # continuing_task: epizod trwa po osiągnięciu celu. reset_target: losuje wtedy nowy cel.
       # position_noise_range: losowe przesunięcie startu i celu jako część boku pola.
@@ -18,9 +18,7 @@ module RbMuJoCoGymAI
       def initialize(agent_path:, maze_map:, scale:, height:, reward_type: 'sparse', continuing_task: true,
                      reset_target: false, position_noise_range: 0.25, &agent)
         super()
-        @reward_type = reward_type.to_s
-        raise ArgumentError, "Unknown reward type #{reward_type}" unless REWARD_TYPES.include?(@reward_type)
-
+        self.reward_type = reward_type
         @continuing_task = continuing_task
         @reset_target = reset_target
         @noise = position_noise_range * scale
@@ -42,6 +40,7 @@ module RbMuJoCoGymAI
         [observation, info.merge(success: reached?)]
       end
 
+      # Krok agenta. Przy `continuing_task` i `reset_target` po dojściu do celu losuje następny.
       def step(action)
         _reward, _terminated, _truncated, info = agent.advance(action)
         info = info.merge(success: reached?)
@@ -51,12 +50,13 @@ module RbMuJoCoGymAI
         result
       end
 
+      # Obserwacja agenta z położeniem i celem.
       def observation = goal_observation(agent.observation_values.drop(hidden_values), position, goal)
 
       # Nagroda rzadka: 1 w celu i 0 poza nim. Gęsta: exp(-odległość).
       def compute_reward(achieved_goal, desired_goal, _info = {})
         distance = Tensors.distance(achieved_goal, desired_goal)
-        return Tensors.number(distance <= GOAL_RADIUS) if reward_type == 'sparse'
+        return Tensors.number(distance <= GOAL_RADIUS) if sparse?
 
         distance.is_a?(Float) ? Math.exp(-distance) : (-distance).exp
       end
@@ -66,9 +66,16 @@ module RbMuJoCoGymAI
         !@continuing_task && Tensors.distance(achieved_goal, desired_goal) <= GOAL_RADIUS
       end
 
+      # Czas jednego kroku w sekundach.
       def dt = agent.dt
+
+      # Liczba kroków symulacji na jeden krok środowiska.
+      def frame_skip = agent.frame_skip
+
+      # Symulacja agenta w labiryncie.
       def simulation = agent.simulation
 
+      # Zwalnia obraz i symulację.
       def close
         super
         agent.close
@@ -104,7 +111,7 @@ module RbMuJoCoGymAI
       end
 
       def move_target
-        simulation.model.site_pos.row(simulation.id(:site, 'target')).replace([*goal, maze.target_height])
+        model.site_pos.row(simulation.id(:site, 'target')).replace([*goal, maze.target_height])
       end
     end
   end

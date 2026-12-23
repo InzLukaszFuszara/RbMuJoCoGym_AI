@@ -17,6 +17,7 @@ module RbMuJoCoGymAI
         self.observation_size = observation_values.size
       end
 
+      # Liczy prędkość tułowia, nagrodę jako sumę składników i warunek upadku.
       def advance(action)
         action = action_values(action)
         before = position
@@ -30,6 +31,7 @@ module RbMuJoCoGymAI
       # Składniki obserwacji: { nazwa pola mjData => zakres albo tablica indeksów }.
       def layout = { qpos: (hidden_positions..), qvel: (0..) }
 
+      # Wartości wszystkich kategorii z `layout`, po kolei.
       def observation_values = layout.flat_map { |category, indices| pick(category, indices) }
 
       # Wielkość z symulacji w postaci, w jakiej trafia do obserwacji, np. po ograniczeniu zakresu.

@@ -2,6 +2,8 @@
 
 module RbMuJoCoGymAI
   # Działania na krótkich wektorach zapisanych jako tablice Ruby. Dla kilku liczb są szybsze od tensorów.
+  #
+  # @private
   module Vec
     module_function
 

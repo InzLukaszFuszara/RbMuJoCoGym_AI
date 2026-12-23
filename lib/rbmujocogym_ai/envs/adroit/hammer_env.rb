@@ -4,11 +4,13 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń podnosi młotek i wbija gwóźdź w deskę.
     class AdroitHammerEnv < AdroitEnv
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 2.0, azimuth: 45.0 }.freeze
       HAMMER = 'Object'
       HEAD = 'tool'
       NAIL = 'S_target'
       GOAL = 'nail_goal'
+      private_constant :HAMMER, :HEAD, :NAIL, :GOAL
 
       def initialize(reward_type: 'dense')
         super('adroit_hammer.xml', observation_size: 46, reward_type: reward_type)

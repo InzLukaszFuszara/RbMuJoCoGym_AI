@@ -9,8 +9,15 @@ module RbMuJoCoGymAI
       TOUCH_COLOR = [1.0, 0.0, 0.0, 0.5].freeze
       NO_TOUCH_COLOR = [0.0, 0.5, 0.0, 0.2].freeze
       TARGET_RANGE = [[-0.04, -0.06, 0.0], [0.04, 0.02, 0.06]].freeze
+      private_constant :OBJECT, :TARGET, :TOUCH_COLOR, :NO_TOUCH_COLOR, :TARGET_RANGE
+
+      # Dozwolone wartości `target_position`.
       POSITIONS = %w[ignore fixed random].freeze
+
+      # Dozwolone wartości `target_rotation`.
       ROTATIONS = %w[ignore fixed xyz z parallel].freeze
+
+      # Dozwolone wartości `touch_get_obs`.
       TOUCH_MODES = [nil, 'sensordata', 'boolean', 'log'].freeze
 
       attr_reader :rotation_threshold
@@ -33,6 +40,7 @@ module RbMuJoCoGymAI
               distance_threshold: distance_threshold, relative_control: relative_control)
       end
 
+      # Nagroda rzadka (-1 albo 0) lub gęsta: ujemny błąd położenia razy 10 i obrotu.
       def compute_reward(achieved_goal, desired_goal, _info = {})
         position, rotation = goal_errors(achieved_goal, desired_goal)
         return -((position * 10.0) + rotation) unless sparse?

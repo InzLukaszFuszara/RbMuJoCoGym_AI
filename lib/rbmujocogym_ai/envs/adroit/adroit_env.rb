@@ -6,19 +6,15 @@ module RbMuJoCoGymAI
     #
     # Podklasa podaje nazwy elementów modelu, obserwację, nagrodę gęstą i warunek sukcesu.
     class AdroitEnv < MujocoEnv
-      REWARD_TYPES = %w[dense sparse].freeze
+      include RewardType
+
       # Wzmocnienie siłowników nadgarstka i palców.
       GAINS = { 'A_WRJ1'..'A_WRJ0' => 10.0, 'A_FFJ3'..'A_THJ0' => 1.0 }.freeze
       GRASP = 'S_grasp'
-
-      attr_reader :reward_type
+      private_constant :GRASP
 
       def initialize(file, observation_size:, reward_type: 'dense')
-        @reward_type = reward_type.to_s.downcase
-        unless REWARD_TYPES.include?(@reward_type)
-          raise ArgumentError, "Unknown reward type, expected dense or sparse but got #{reward_type}"
-        end
-
+        self.reward_type = reward_type
         super(RbMuJoCoGymAI.asset('adroit_hand', file), frame_skip: 5, observation_size: observation_size)
         ranges = model.actuator_ctrlrange.to_a.each_slice(2)
         @control_ranges = ranges.map { |low, high| [(low + high) / 2.0, 0.5 * (high - low)] }
@@ -38,17 +34,19 @@ module RbMuJoCoGymAI
         [observation, info]
       end
 
+      # Akcja -1..1 jest skalowana do zakresów siłowników. Epizod kończy tylko limit kroków.
       def advance(action)
         action = Vec.clip(action_values(action), -1.0, 1.0)
         simulate(action.zip(@control_ranges).map { |value, (center, width)| center + (value * width) })
         success = success?
-        reward = reward_type == 'dense' ? dense_reward : sparse_reward(success)
+        reward = sparse? ? sparse_reward(success) : dense_reward
         [reward, false, false, { success: success }]
       end
 
       # Pełny stan zadania: Hash tablic, który przyjmują env_state= i reset(options: ...).
       def env_state = { qpos: simulation.qpos.to_a, qvel: simulation.qvel.to_a, **task_state }
 
+      # Ustawia stan. Brakujący klucz albo zły rozmiar to ArgumentError.
       def env_state=(state)
         required = { qpos: model.nq, qvel: model.nv, **task_state_sizes }
         values = required.to_h do |key, size|

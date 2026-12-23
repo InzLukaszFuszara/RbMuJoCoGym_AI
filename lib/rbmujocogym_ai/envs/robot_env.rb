@@ -2,19 +2,24 @@
 
 module RbMuJoCoGymAI
   module Envs
-    # Wspólna część środowisk Fetch i Shadow Hand.
+    # Wspólna część środowisk Fetch i Shadow Hand, dobra też jako początek własnego środowiska z celem.
+    #
+    # Klasa pochodna definiuje observation_values, achieved_goal oraz prywatne apply_action i sample_goal. Może też
+    # zmienić prywatne: setup (przygotowanie modelu), reset_simulation (losowy stan; false każe losować jeszcze raz),
+    # after_step i prepare_image (znaczniki na obrazie). Te nazwy są częścią publicznego API, a przykład jest
+    # w TUTORIAL.md.
     class RobotEnv < GoalEnv
       include Simulated
+      include RewardType
 
-      REWARD_TYPES = %w[sparse dense].freeze
-
-      attr_reader :goal, :reward_type, :distance_threshold
+      # Bieżący cel jako tablica liczb.
+      attr_reader :goal
+      # Odległość od celu, przy której zadanie jest wykonane.
+      attr_reader :distance_threshold
 
       def initialize(model_path:, action_size:, initial_qpos:, reward_type:, distance_threshold:, substeps: 20)
         super()
-        @reward_type = reward_type.to_s
-        raise ArgumentError, "Unknown reward type #{reward_type}" unless REWARD_TYPES.include?(@reward_type)
-
+        self.reward_type = reward_type
         @distance_threshold = distance_threshold
         @frame_skip = substeps
         @simulation = Simulation.new(model_path)
@@ -24,6 +29,7 @@ module RbMuJoCoGymAI
         @observation_space = goal_space(observation_values.size, achieved_goal.size)
       end
 
+      # Losuje stan i cel. Zwraca `[observation, info]`.
       def reset(seed: nil, options: nil)
         super
         # Losowy stan może być niepoprawny, np. gdy przedmiot spadł z dłoni. Wtedy losowany jest następny.
@@ -32,6 +38,7 @@ module RbMuJoCoGymAI
         [observation, {}]
       end
 
+      # Wykonuje akcję -1..1. `info[:is_success]` mówi, czy cel jest osiągnięty.
       def step(action)
         apply_action(Vec.clip(action_values(action), -1.0, 1.0))
         simulation.step(@frame_skip)
@@ -57,8 +64,6 @@ module RbMuJoCoGymAI
       end
 
       private
-
-      def sparse? = reward_type == 'sparse'
 
       # Jednorazowe przygotowanie symulacji po wczytaniu modelu.
       def setup(initial_qpos)

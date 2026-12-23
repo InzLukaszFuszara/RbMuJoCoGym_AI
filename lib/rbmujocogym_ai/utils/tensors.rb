@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   # Zamiana tablic Ruby na tensory RbTorchAI i z powrotem.
   module Tensors
     T = RbTorchAI
+    private_constant :T
 
     module_function
 

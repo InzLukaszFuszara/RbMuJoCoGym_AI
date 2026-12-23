@@ -3,6 +3,8 @@
 module RbMuJoCoGymAI
   module Rendering
     # Funkcje biblioteki OSMesa.
+    #
+    # @private
     module OSMesa
       extend FFI::Library
 
@@ -24,6 +26,8 @@ module RbMuJoCoGymAI
     end
 
     # Rysowanie na procesorze, bez karty graficznej i ekranu.
+    #
+    # @private
     class OSMesaContext < GLContext
       def initialize(width, height)
         super()

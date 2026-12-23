@@ -50,12 +50,13 @@ Naming/MethodParameterName:
 
 # Nazwy z interfejsu Gymnasium-Robotics, choć metody zwracają true albo false.
 Naming/PredicateMethod:
-  AllowedMethods: ['call', 'compute_terminated', 'compute_truncated', 'reset_simulation']
+  AllowedMethods: ['call', 'compute_terminated', 'compute_truncated', 'reset_simulation', 'run']
 
 # Moduł główny jest opisany w lib/rbmujocogym_ai.rb.
 Style/Documentation:
   Exclude:
     - 'lib/rbmujocogym_ai/core/registry.rb'
+    - 'lib/rbmujocogym_ai/core/env_checker.rb'
     - 'lib/rbmujocogym_ai/registration.rb'
     - 'lib/rbmujocogym_ai/ros2.rb'
     - 'test/**/*'

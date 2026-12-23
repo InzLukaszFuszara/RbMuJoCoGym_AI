@@ -1,5 +1,20 @@
 # Zmiany
 
+## 1.0.0
+
+Niewydana na rubygems.org.
+
+- Stabilne API: README opisuje, co jest publiczne i jak zmieniają się kolejne wersje. Stałe i klasy pomocnicze są
+  prywatne.
+- `check_env` sprawdza własne środowisko, a [TUTORIAL.md](TUTORIAL.md) pokazuje, jak je zbudować.
+- Model można podać jako tekst XML zamiast ścieżki.
+- Wszystkie środowiska mają `model`, `data`, `simulation`, `dt`, `frame_skip` i `render_mode`. Wcześniej w labiryntach
+  i kuchni brakowało niektórych.
+- Nieznany `reward_type` zgłasza wszędzie ten sam `ArgumentError`.
+- `RbMuJoCoGymAI.spec(id)` zwraca opis zarejestrowanego środowiska.
+- Dokumentacja wszystkich klas i metod: `bundle exec rake docs`.
+- Przykład `examples/custom_env.rb`: własne środowisko i PPO.
+
 ## 0.9.0
 
 Niewydana na rubygems.org.

@@ -6,19 +6,28 @@ module RbMuJoCoGymAI
     #
     # Cele są Hash z nazwą zadania i położeniem stawów przedmiotu. Nagrodą jest liczba zadań ukończonych w tym kroku.
     class KitchenEnv < GoalEnv
-      include Rendering::Renderable
+      include SimulationAccess
 
+      # Kamera domyślna tego środowiska.
       CAMERA = { distance: 2.2, azimuth: 70.0, elevation: -35.0, lookat: [-0.2, 0.5, 2.0] }.freeze
+
+      # Indeksy `qpos` każdego elementu kuchni.
       ELEMENTS = {
         'bottom burner' => [11, 12], 'top burner' => [15, 16], 'light switch' => [17, 18], 'slide cabinet' => [19],
         'hinge cabinet' => [20, 21], 'microwave' => [22], 'kettle' => [23, 24, 25, 26, 27, 28, 29]
       }.freeze
+
+      # Docelowe położenia elementów.
       GOALS = {
         'bottom burner' => [-0.88, -0.01], 'top burner' => [-0.92, -0.01], 'light switch' => [-0.69, -0.05],
         'slide cabinet' => [0.37], 'hinge cabinet' => [0.0, 1.45], 'microwave' => [-0.75],
         'kettle' => [-0.23, 0.75, 1.62, 0.99, 0.0, 0.0, -0.06]
       }.freeze
+
+      # Nazwy wszystkich zadań.
       TASKS = GOALS.keys.freeze
+
+      # Położenia początkowe robota i elementów.
       INITIAL_QPOS = [
         0.148388023, -1.76848573, 1.84390296, -2.4768576, 0.260252026, 0.712533105, 1.59515394, 0.0479267505,
         0.0371350919, -0.00026627985, -5.18043486e-05, 3.1287722e-05, -4.51199853e-05, -3.90842156e-06,
@@ -29,7 +38,8 @@ module RbMuJoCoGymAI
       # Odległość od celu, przy której zadanie jest ukończone.
       THRESHOLD = 0.3
 
-      attr_reader :robot, :goal, :tasks_to_complete
+      # observation: ostatnia obserwacja. Szum jest losowany raz na krok, więc nie jest liczona ponownie.
+      attr_reader :robot, :goal, :tasks_to_complete, :observation
 
       # terminate_on_tasks_completed: koniec epizodu po ukończeniu wszystkich zadań.
       # remove_task_when_completed: każde zadanie nagradzane jest tylko raz.
@@ -50,21 +60,24 @@ module RbMuJoCoGymAI
         @observation_space = kitchen_space
       end
 
+      # Zaczyna epizod ze wszystkimi zadaniami.
       def reset(seed: nil, options: nil)
         super
         start_tasks
         values, = robot.reset(seed: seed)
-        [task_observation(values), task_info([])]
+        @observation = task_observation(values)
+        [observation, task_info([])]
       end
 
+      # Nagroda to liczba zadań ukończonych w tym kroku.
       def step(action)
         values, = robot.step(action)
-        result = task_observation(values)
-        completed = completed_tasks(result[:achieved_goal], goal)
+        @observation = task_observation(values)
+        completed = completed_tasks(observation[:achieved_goal], goal)
         @tasks_to_complete -= completed if @remove_completed
         @episode_completions |= completed
         finished = @terminate_on_completion && @episode_completions.size == goal.size
-        [result, completed.size.to_f, finished, false, task_info(completed)]
+        [observation, completed.size.to_f, finished, false, task_info(completed)]
       end
 
       # Liczba zadań z tasks_to_complete, które spełniają cel.
@@ -72,9 +85,16 @@ module RbMuJoCoGymAI
         completed_tasks(achieved_goal, desired_goal).size.to_f
       end
 
+      # Czas jednego kroku w sekundach.
       def dt = robot.dt
+
+      # Liczba kroków symulacji na jeden krok środowiska.
+      def frame_skip = robot.frame_skip
+
+      # Symulacja robota i kuchni.
       def simulation = robot.simulation
 
+      # Zwalnia obraz i symulację.
       def close
         super
         robot.close
@@ -115,8 +135,6 @@ module RbMuJoCoGymAI
         size = robot.observation_space.shape.first + model.nq + model.nv - (2 * FrankaEnv::JOINTS)
         Spaces::Dict.new(observation: box.call(size), achieved_goal: goals, desired_goal: goals)
       end
-
-      def model = simulation.model
     end
   end
 end
