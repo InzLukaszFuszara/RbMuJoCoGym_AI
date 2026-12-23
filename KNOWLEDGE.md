@@ -67,7 +67,7 @@ zrobione punkty są odznaczane, a nowe pomysły trafiają do wersji, do której 
 
 ### Wydanie
 
-1. Numer w `lib/rbmujocogym_ai/version.rb` i README, opis w CHANGELOG.md, zielone CI na `main`.
+1. Numer w `lib/rbmujocogym_ai/version.rb`, opis w CHANGELOG.md, zielone CI na `main`.
 2. `gem build rbmujocogym_ai.gemspec` i próba w pustym katalogu gemów.
 3. `gem push rbmujocogym_ai-WERSJA.gem`, tag `vWERSJA` i wydanie na GitHubie. Robi to właściciel, bo potrzebne jest konto
    RubyGems z MFA. Opublikowanej wersji nie można podmienić.
