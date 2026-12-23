@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.version = RbMuJoCoGymAI::VERSION
   spec.authors = ['Łukasz Fuszara']
   spec.summary = 'Środowiska robotyczne do uczenia ze wzmocnieniem w Ruby: port Gymnasium-Robotics na MuJoCo.'
-  spec.description = 'Fetch, Shadow Hand, Adroit Hand, Franka Kitchen, PointMaze i AntMaze z interfejsem Gymnasium. ' \
+  spec.description = 'Fetch, Shadow Hand, Adroit Hand, Franka Kitchen, labirynty i MaMuJoCo z interfejsem Gymnasium. ' \
                      'Symulację liczy gem rb_mujoco, a obserwacje i nagrody są tensorami rbtorch_ai. Opcjonalnie: ' \
                      'uczenie z rbtorchrl_ai i węzeł ROS 2 z rbros2.'
   spec.homepage = 'https://github.com/InzLukaszFuszara/RbMuJoCoGym_AI'

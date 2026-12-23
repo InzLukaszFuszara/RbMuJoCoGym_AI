@@ -41,6 +41,11 @@ module RbMuJoCoGymAI
     limit ? Wrappers::TimeLimit.new(env, max_episode_steps: limit) : env
   end
 
+  # Środowisko wielu agentów: make_multi_agent('Ant', '4x2', agent_obsk: 1). Opcje opisuje Envs::MultiAgentEnv.
+  def make_multi_agent(scenario, agent_conf = nil, **options)
+    Envs::MultiAgentEnv.new(scenario, agent_conf, **options)
+  end
+
   # Dodaje własne środowisko: register('MyEnv-v0', MyEnv, max_episode_steps: 100, opcja: 1).
   def register(id, entry_point, **options) = Registry.register(id, entry_point, **options)
 

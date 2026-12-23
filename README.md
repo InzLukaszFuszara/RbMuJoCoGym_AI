@@ -6,8 +6,8 @@ do Ruby: środowiska robotyczne do uczenia ze wzmocnieniem. Symulację liczy MuJ
 [rbtorch_ai](https://rubygems.org/gems/rbtorch_ai). Python nie jest potrzebny.
 
 Dla tego samego ziarna i tych samych akcji środowiska dają te same przebiegi co Gymnasium-Robotics 1.4.3
-([szczegóły](#zgodność-z-gymnasium-robotics)). Gem nie zawiera jeszcze środowisk wielu agentów ani rysowania obrazu.
-Opisuje je [ROADMAP.md](ROADMAP.md).
+([szczegóły](#zgodność-z-gymnasium-robotics)). Gem nie rysuje jeszcze obrazu. Kolejne wersje
+opisuje [ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
 
@@ -22,7 +22,7 @@ Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytoriu
 
 ```sh
 gem build rbmujocogym_ai.gemspec
-gem install rbmujocogym_ai-0.5.0.gem
+gem install rbmujocogym_ai-0.6.0.gem
 ```
 
 ## Pierwsze kroki
@@ -57,6 +57,7 @@ Akcja może być tablicą albo tensorem. `RbMuJoCoGymAI.env_ids` podaje wszystki
 | Labirynty | `PointMaze_UMaze-v3`, `AntMaze_UMaze-v5` oraz `Open`, `Medium`, `Large` z odmianami `Diverse_G` i `Diverse_GR` | kulka albo mrówka dociera do celu |
 | Adroit | `AdroitHandDoor-v2`, `AdroitHandHammer-v2`, `AdroitHandPen-v2`, `AdroitHandRelocate-v2` | dłoń otwiera drzwi, wbija gwóźdź, obraca długopis, przenosi piłkę |
 | Franka Kitchen | `FrankaKitchen-v1` | ramię wykonuje do siedmiu zadań w kuchni |
+| Gymnasium MuJoCo | `Ant-v5`, `HalfCheetah-v5`, `Hopper-v5`, `Humanoid-v5`, `HumanoidStandup-v5`, `Walker2d-v5`, `Swimmer-v5`, `Reacher-v5`, `Pusher-v5`, `InvertedPendulum-v5`, `InvertedDoublePendulum-v5` | robot biegnie, płynie, wstaje, sięga albo utrzymuje równowagę |
 
 Fetch, Shadow Hand i labirynty mają domyślnie nagrodę rzadką, a z dopiskiem `Dense` gęstą (`FetchPushDense-v4`).
 Adroit odwrotnie: domyślnie gęstą, a z dopiskiem `Sparse` rzadką (`AdroitHandDoorSparse-v2`).
@@ -105,6 +106,37 @@ door.reset(options: { initial_state: state })  # powrót do niego
 door.close
 ```
 
+### Wielu agentów
+
+`make_multi_agent` to odpowiednik MaMuJoCo: stawami jednego robota steruje kilku agentów. Interfejs jest taki jak
+`ParallelEnv` z PettingZoo, więc obserwacje, akcje, nagrody i końce epizodu to `Hash` z kluczami agentów.
+
+```ruby
+env = RbMuJoCoGymAI.make_multi_agent('Ant', '4x2', agent_obsk: 1) # czterech agentów, każdy z jedną nogą
+observations, _infos = env.reset(seed: 0)
+p observations.keys # [:agent_0, :agent_1, :agent_2, :agent_3]
+actions = env.action_spaces.transform_values(&:sample)
+_observations, rewards, _terminated, _truncated, _infos = env.step(actions)
+p rewards.size # 4
+env.close
+```
+
+| Robot | Podziały |
+| --- | --- |
+| `Ant` | `2x4`, `2x4d`, `4x2` |
+| `HalfCheetah` | `2x3`, `6x1` |
+| `Hopper` | `3x1` |
+| `Humanoid`, `HumanoidStandup` | `9\|8` |
+| `Walker2d` | `2x3` |
+| `Reacher`, `Swimmer` | `2x1` |
+| `Pusher` | `3p` |
+| `CoupledHalfCheetah` (dwa gepardy połączone ścięgnem) | `1p1` |
+| `ManySegmentAnt`, `ManySegmentSwimmer` | liczba agentów x liczba segmentów, np. `10x2` |
+
+`agent_obsk` określa, jak odległe stawy widzi agent: 0 to tylko własne, 1 to także sąsiednie. Bez podziału jeden agent
+steruje całym robotem. Własny podział przyjmuje opcja `factorization:` (`Envs::Factorization` z elementami `Envs::Node`).
+`state` zwraca pełny stan, a metody `map_…` przeliczają akcje i obserwacje między agentami a całym robotem.
+
 ## Uczenie z RbTorchRL_AI
 
 `RbMuJoCoGymAI::TorchRL.wrap` zamienia środowisko na `EnvBase` z gema
@@ -124,15 +156,26 @@ p hindsight.call(episode).batch_size # [250]
 env.close
 ```
 
+Środowisko wielu agentów zamienia `wrap_multi_agent`. Agenci o takich samych przestrzeniach tworzą grupę `:agents`,
+z której korzystają `MultiAgentMLP` i `MAPPOLoss`, a pozostali mają osobne wpisy:
+
+```ruby
+team = RbMuJoCoGymAI::TorchRL.wrap_multi_agent(RbMuJoCoGymAI.make_multi_agent('HalfCheetah', '2x3'), seed: 0)
+p team.rollout(5)[:agents, :action].sizes # [5, 2, 3]
+team.close
+```
+
 Wyniki jednego przebiegu na jednym wątku CPU. Inne ziarno daje inny wynik.
 
 | Przykład | Metoda | Czas | Wynik |
 | --- | --- | --- | --- |
 | `ruby -Ilib examples/her_fetch_reach.rb` | SAC z HER (RbTorchRL_AI) | 72 s | osiągnięte cele: 0% przed uczeniem, 100% po 20 epizodach |
 | `ruby -Ilib examples/ppo_point_maze.rb` | PPO (RbTorchRL_AI) | 180 s | odległość od celu na końcu epizodu: 2,62 m przed uczeniem, 0,09 m po |
+| `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 157 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 57 po |
 | `ruby -Ilib examples/grpo_fetch_reach.rb` | SFT i GRPO (RbTransformersRL_AI) | 59 s | trzy polecenia modelu językowego przybliżają chwytak średnio o 1,8 cm, przed GRPO oddalały o 2,4 cm; wzorcowe polecenia dają 4,3 cm |
 
-Przykład GRPO wymaga Ruby 3.3 lub nowszego, tak jak rbtransformersrl_ai.
+Przykład GRPO korzysta z gema [rbtransformersrl_ai](https://rubygems.org/gems/rbtransformersrl_ai). Gema rbtorchrl_ai
+nie ma jeszcze na rubygems.org, więc `Gemfile` pobiera go z repozytorium.
 
 ## ROS 2 (opcjonalnie)
 
@@ -163,7 +206,7 @@ tylko na emulatorze, a nie na prawdziwym ROS 2.
 ## Zgodność z Gymnasium-Robotics
 
 Plik `test/fixtures/gymnasium_robotics.json` zawiera wyniki oryginału 1.4.3 z MuJoCo 4.2.0. Testy porównują z nimi
-30 środowisk: reset, 25 kroków z nagrodami i drugi reset. Różnice są mniejsze niż 1e-8, a dla jajka w dłoni niż 1e-3,
+41 środowisk (reset, 25 kroków z nagrodami i drugi reset) oraz 17 podziałów robotów między agentów. Różnice są mniejsze niż 1e-8, a dla jajka w dłoni niż 1e-3,
 bo kontakty wzmacniają błędy zaokrągleń. Losowanie odtwarza generator NumPy. Plik tworzy
 `tools/gymnasium_robotics_reference.py`.
 
@@ -175,6 +218,11 @@ Celowe różnice:
 - Zapisany stan Adroit przyjmują `env_state=` i `reset(options: { initial_state: ... })`.
 - Lista zadań kuchni zachowuje podaną kolejność.
 - Są tylko najnowsze wersje środowisk, bez starszych opartych na `mujoco_py`.
+- W MaMuJoCo poprawione są błędy oryginału: w `CoupledHalfCheetah` agent 0 widział stawy drugiego geparda,
+  w `ManySegmentAnt` indeksy stawów były przesunięte, a segmenty niepołączone, w `Pusher` dwa stawy miały tę samą nazwę.
+  Plik z wynikami powstał z oryginału z tymi samymi poprawkami.
+- `CoupledHalfCheetah` działa z MuJoCo 4.2.0. Oryginał wymaga MuJoCo 3.5.0 lub starszego.
+- Agenci `Walker2d` widzą prędkości ograniczone do przedziału od -10 do 10, tak jak w pełnym stanie.
 - `action_space.sample` nie odtwarza liczb NumPy dla przestrzeni bez granic i dla `Dict`.
 
 Średni czas kroku w ms (jeden wątek):
@@ -191,7 +239,7 @@ Celowe różnice:
 ```sh
 bundle install
 bundle exec rake          # testy i RuboCop
-bundle exec rake examples # wszystkie przykłady, około 6 minut
+bundle exec rake examples # wszystkie przykłady, około 8 minut
 ```
 
 Testy ROS 2 używają emulatora. Z zainstalowanym ROS 2 uruchom je przez `ROS2=1 bundle install`, a potem
@@ -202,4 +250,4 @@ Testy ROS 2 używają emulatora. Z zainstalowanym ROS 2 uruchom je przez `ROS2=1
 Kod: GPL-3.0-only ([LICENSES/GPL-3.0-only.txt](LICENSES/GPL-3.0-only.txt)). Projekt jest pochodną Gymnasium-Robotics
 i Gymnasium na licencji MIT ([Gymnasium-Robotics](LICENSES/Gymnasium-Robotics-MIT.txt),
 [Gymnasium](LICENSES/Gymnasium-MIT.txt)). Modele robotów w katalogu `assets` mają własne licencje, opisane w plikach
-`LICENSE.md` obok nich, m.in. [assets/LICENSE.md](assets/LICENSE.md).
+obok nich, m.in. [assets/LICENSE.md](assets/LICENSE.md) i [assets/mamujoco/LICENSE](assets/mamujoco/LICENSE).

@@ -18,7 +18,7 @@ Każda wersja jest gotowa, gdy:
 | [0.3.0](#030--labirynty) | Labirynty | gotowa |
 | [0.4.0](#040--adroit-hand) | Adroit Hand | gotowa |
 | [0.5.0](#050--franka-kitchen-i-połączenia) | Franka Kitchen i połączenia | gotowa |
-| [0.6.0](#060--wielu-agentów) | Wielu agentów (MaMuJoCo) | planowana |
+| [0.6.0](#060--wielu-agentów) | Wielu agentów (MaMuJoCo) | gotowa |
 | [0.7.0](#070--obraz) | Obraz | planowana |
 | [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | planowana |
 | [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | planowana |
@@ -60,12 +60,12 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
 ## 0.6.0 – wielu agentów
 
-- [ ] Środowiska bazowe z Gymnasium: `Ant`, `HalfCheetah`, `Hopper`, `Humanoid`, `HumanoidStandup`, `Reacher`,
-      `Swimmer`, `Pusher`, `Walker2d`
-- [ ] Podział stawów między agentów (`obsk`) i obserwacja sąsiadów
-- [ ] `ManySegmentSwimmer`, `ManySegmentAnt`, `CoupledHalfCheetah`
-- [ ] Interfejs równoległy na wzór PettingZoo i grupy agentów w `TorchRL.wrap`
-- [ ] Przykład: MAPPO z RbTorchRL_AI
+- [x] Środowiska bazowe z Gymnasium: `Ant`, `HalfCheetah`, `Hopper`, `Humanoid`, `HumanoidStandup`, `Reacher`,
+      `Swimmer`, `Pusher`, `Walker2d`, `InvertedPendulum`, `InvertedDoublePendulum`
+- [x] Podział stawów między agentów (`obsk`) i obserwacja sąsiadów, także własne podziały
+- [x] `ManySegmentSwimmer`, `ManySegmentAnt`, `CoupledHalfCheetah`
+- [x] Interfejs równoległy na wzór PettingZoo i grupy agentów w `TorchRL.wrap_multi_agent`
+- [x] Przykład: MAPPO z RbTorchRL_AI
 
 ## 0.7.0 – obraz
 

@@ -25,6 +25,39 @@ class TorchRLTest < GymTest
     env&.close
   end
 
+  def test_agents_with_equal_spaces_form_one_group
+    env = TorchRL.wrap_multi_agent(Gym.make_multi_agent('Ant', '4x2'), seed: 0)
+    RbTorchRLAI::Envs.check_env_specs(env)
+    data = env.rollout(3)
+    assert_equal [3, 4, 2], data[:agents, :action].sizes
+    assert_equal [3, 105], data[:state].sizes
+    assert_equal [3, 1], data[:next, :reward].sizes
+  ensure
+    env&.close
+  end
+
+  def test_agents_with_different_spaces_are_separate
+    env = TorchRL.wrap_multi_agent(Gym.make_multi_agent('Humanoid', '9|8'), seed: 0)
+    RbTorchRLAI::Envs.check_env_specs(env)
+    assert_equal %i[agent_0 agent_1], env.groups.keys
+    assert_equal([[2, 9], [2, 8]], env.groups.keys.map { |agent| env.rollout(2)[agent, :action].sizes })
+  ensure
+    env&.close
+  end
+
+  def test_agents_repeat_the_episode_of_the_source
+    source = Gym.make_multi_agent('HalfCheetah', '2x3')
+    env = TorchRL.wrap_multi_agent(source, seed: 3, dtype: :float64)
+    data = env.rollout(2)
+    source.reset(seed: 3)
+    actions = data[:agents, :action][0]
+    observations, rewards, = source.step({ agent_0: actions[0], agent_1: actions[1] })
+    assert_close observations.values.flat_map { |values| floats(values) }, data[:next, :agents, :observation][0]
+    assert_close rewards[:agent_0], data[:next, :reward][0]
+  ensure
+    env&.close
+  end
+
   def test_hindsight
     source = Gym.make('FetchReach-v4')
     episode = TorchRL.wrap(source, seed: 0).rollout(10)

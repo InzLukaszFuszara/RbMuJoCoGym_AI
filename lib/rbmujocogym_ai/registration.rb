@@ -32,6 +32,17 @@ module RbMuJoCoGymAI
     ADROIT = { 'Door' => Envs::AdroitDoorEnv, 'Hammer' => Envs::AdroitHammerEnv, 'Pen' => Envs::AdroitPenEnv,
                'Relocate' => Envs::AdroitRelocateEnv }.freeze
 
+    # Środowiska Gymnasium, na których opiera się MaMuJoCo, i ich limity kroków.
+    LOCOMOTION = {
+      'Ant' => [Envs::AntEnv, 1000], 'CoupledHalfCheetah' => [Envs::CoupledHalfCheetahEnv, 1000],
+      'HalfCheetah' => [Envs::HalfCheetahEnv, 1000],
+      'Hopper' => [Envs::HopperEnv, 1000], 'Humanoid' => [Envs::HumanoidEnv, 1000],
+      'HumanoidStandup' => [Envs::HumanoidStandupEnv, 1000], 'InvertedPendulum' => [Envs::InvertedPendulumEnv, 1000],
+      'InvertedDoublePendulum' => [Envs::InvertedDoublePendulumEnv, 1000], 'Pusher' => [Envs::PusherEnv, 100],
+      'Reacher' => [Envs::ReacherEnv, 50], 'Swimmer' => [Envs::SwimmerEnv, 1000],
+      'Walker2d' => [Envs::Walker2dEnv, 1000]
+    }.freeze
+
     module_function
 
     def register_all
@@ -47,6 +58,7 @@ module RbMuJoCoGymAI
           Registry.register("AdroitHand#{name}#{suffix}-v2", env, max_episode_steps: 200, reward_type: reward)
         end
       end
+      LOCOMOTION.each { |name, (env, steps)| Registry.register("#{name}-v5", env, max_episode_steps: steps) }
       Registry.register('FrankaKitchen-v1', Envs::KitchenEnv, max_episode_steps: 280)
     end
 

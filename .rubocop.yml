@@ -59,3 +59,7 @@ Style/Documentation:
     - 'lib/rbmujocogym_ai/registration.rb'
     - 'lib/rbmujocogym_ai/ros2.rb'
     - 'test/**/*'
+
+# Nazwy agentów z MaMuJoCo.
+Naming/VariableNumber:
+  AllowedPatterns: ['agent_\d+']

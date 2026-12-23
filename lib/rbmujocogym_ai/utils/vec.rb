@@ -14,6 +14,9 @@ module RbMuJoCoGymAI
     def distance(first, second) = norm(sub(first, second))
     def clip(vector, low, high) = vector.map { |value| value.clamp(low, high) }
 
+    # Elementy o podanych indeksach: zakresie, także bez końca, albo tablicy.
+    def pick(vector, indices) = indices.is_a?(Range) ? vector[indices] : vector.values_at(*indices)
+
     def normalize(vector)
       length = norm(vector)
       vector.map { |value| value / length }

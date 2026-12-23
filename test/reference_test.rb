@@ -47,7 +47,8 @@ class ReferenceTest < GymTest
       observation, reward, terminated, truncated, info = env.step(Reference.action(step, expected['actions']))
       assert_in_delta expected_reward, reward, @tolerance, "nagroda w kroku #{step}"
       assert_equal expected['success'][index], info.fetch(:is_success) { info.fetch(:success, false) }
-      refute terminated || truncated
+      assert_equal expected['terminated'][index], terminated
+      refute truncated
       recorded = expected['steps'][step.to_s]
       assert_observation recorded, observation, "krok #{step}" if recorded
     end
