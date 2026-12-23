@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.9.0
+
+Niewydana na rubygems.org.
+
+- Węzeł ROS 2 publikuje czas symulacji w `/clock` (`clock: true`) oraz obraz, głębię i `CameraInfo` (`camera_every:`).
+- `realtime:` wykonuje kroki w tempie zegara węzła, niezależnie od wiadomości z akcjami.
+- Przykład `examples/ros2_realtime_camera.rb` i `tools/replay_dataset.rb` do sprawdzania zbiorów Minari.
+
 ## 0.8.0
 
 Niewydana na rubygems.org.

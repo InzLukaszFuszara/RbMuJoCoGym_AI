@@ -22,7 +22,7 @@ Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytoriu
 
 ```sh
 gem build rbmujocogym_ai.gemspec
-gem install rbmujocogym_ai-0.8.0.gem
+gem install rbmujocogym_ai-0.9.0.gem
 ```
 
 Do rysowania obrazu potrzebna jest jedna z bibliotek OpenGL: EGL, GLFW albo OSMesa. Okno na żywo wymaga GLFW i ekranu.
@@ -324,9 +324,29 @@ RbROS2.spin(server.node)
 | `~/terminated`, `~/truncated`, `~/success` | `std_msgs/msg/Bool` | koniec epizodu, limit kroków, sukces |
 | `joint_states` | `sensor_msgs/msg/JointState` | położenia i prędkości stawów |
 | `~/reset` | usługa `std_srvs/srv/Trigger` | nowy epizod |
+| `/clock` | `rosgraph_msgs/msg/Clock` | czas symulacji, z opcją `clock: true` |
+| `~/camera/image_raw` | `sensor_msgs/msg/Image` | kolory `rgb8`, z opcją `camera_every:` |
+| `~/camera/depth/image_raw` | `sensor_msgs/msg/Image` | odległość w metrach `32FC1`, w trybach `depth_array` i `rgbd_tuple` |
+| `~/camera/camera_info` | `sensor_msgs/msg/CameraInfo` | ogniskowa i środek obrazu |
 
-Przykład regulatora w osobnym węźle: `RBROS2_BACKEND=emulator ruby -Ilib examples/ros2_env_node.rb`. Warstwę sprawdzono
-tylko na emulatorze, a nie na prawdziwym ROS 2.
+Opcje węzła:
+
+```rb
+env = RbMuJoCoGymAI.make('FetchReach-v4', render_mode: 'rgb_array', width: 320, height: 240)
+server = RbMuJoCoGymAI::Ros2::EnvNode.new(env, clock: true, camera_every: 5, realtime: 1.0)
+```
+
+- `clock: true` publikuje czas symulacji i wstawia go do nagłówków. Czas nie cofa się po `reset`. Inne węzły korzystają
+  z niego po ustawieniu parametru `use_sim_time`.
+- `camera_every: 5` wysyła obraz co piąty krok, w trybie `render_mode` podanym w `make`.
+- `realtime: 1.0` wykonuje kroki w tempie zegara, a wiadomość w `~/action` tylko zmienia akcję. Działa ona do następnej
+  wiadomości, a po `reset` jest zerowa. Gdy komputer nie nadąża, kroki nie są nadrabiane. Timer używa zegara węzła, więc
+  z `use_sim_time` w `node_options:` może go napędzać `/clock` z innego programu. Razem z `clock: true` tempo wyznacza
+  zegar systemowy.
+
+Przykłady z regulatorem w osobnym węźle: `RBROS2_BACKEND=emulator ruby -Ilib examples/ros2_env_node.rb` oraz
+`examples/ros2_realtime_camera.rb`, który działa w czasie rzeczywistym i zapisuje obrazy z tematu kamery. Warstwę
+sprawdzono dotąd tylko na emulatorze.
 
 ## Zgodność z Gymnasium-Robotics
 

@@ -1,6 +1,7 @@
 # Zasady testów wizualnych
 
-Dotyczą każdego interfejsu graficznego w tym repozytorium. Teraz jest nim okno trybu `human`. Test polega na zrobieniu
+Dotyczą każdego interfejsu graficznego w tym repozytorium. Teraz jest nim okno trybu `human`
+i obraz z kamery w ROS 2. Test polega na zrobieniu
 sekwencji zrzutów ekranu i opisaniu ich przez AI w kategoriach INFO, WARNING i ERROR.
 
 ## Kiedy testować
@@ -25,6 +26,9 @@ Przed każdym pull requestem, który zmienia okno, kamerę, znaczniki, renderer 
 3. Porównaj sąsiednie zrzuty: robot ma się poruszać, kolejne pozy mają do siebie pasować, a tło, znacznik celu
    i kamera mają zmieniać się tylko wtedy, gdy powinny, np. po nowym epizodzie.
 4. Porównaj w `log.txt` liczbę klatek z oczekiwaną, czyli 5 s podzielone przez `env.dt`.
+
+Obraz z kamery w ROS 2 sprawdza się tak samo, ale na plikach odebranych z tematu:
+`RBROS2_BACKEND=emulator bundle exec ruby -Ilib examples/ros2_realtime_camera.rb 5` zapisuje je w `tmp/ros2_camera`.
 
 ## Opis zrzutów
 
@@ -54,5 +58,5 @@ Ostatni argument to część testu: `mysz`, `klawiatura` albo `animacja`. Pasek 
 
 ## Raporty
 
-Raport każdej wersji jest w `visual/WERSJA/README.md` razem z arkuszami zrzutów. Najnowszy:
-[visual/0.7.0/README.md](visual/0.7.0/README.md).
+Raport każdej wersji jest w `visual/WERSJA/README.md` razem z arkuszami zrzutów. Okno:
+[visual/0.7.0/README.md](visual/0.7.0/README.md), obraz w ROS 2: [visual/0.9.0/README.md](visual/0.9.0/README.md).
