@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Czworonożna mrówka, odpowiednik Ant-v5 z Gymnasium. Używają jej labirynty AntMaze.
     class AntEnv < LocomotionEnv
+      CAMERA = { distance: 4.0 }.freeze
       CONTACT_FORCE = 1.0
 
       def initialize(model_path: RbMuJoCoGymAI.asset('ant', 'ant.xml'), forward_reward_weight: 1.0,

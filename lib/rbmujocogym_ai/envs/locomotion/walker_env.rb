@@ -36,6 +36,8 @@ module RbMuJoCoGymAI
 
     # Jednonożny skoczek. Odpowiednik Hopper-v5.
     class HopperEnv < PlanarWalkerEnv
+      CAMERA = { distance: 3.0, lookat: [0.0, 0.0, 1.15], elevation: -20.0 }.freeze
+
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'hopper.xml'), healthy_z_range: (0.7..Float::INFINITY),
                      healthy_angle_range: (-0.2..0.2), healthy_state_range: (-100.0..100.0), **options)
         @healthy_state_range = healthy_state_range
@@ -51,6 +53,8 @@ module RbMuJoCoGymAI
 
     # Dwunożny robot idzie w prawo. Odpowiednik Walker2d-v5.
     class Walker2dEnv < PlanarWalkerEnv
+      CAMERA = { distance: 4.0, lookat: [0.0, 0.0, 1.15], elevation: -20.0 }.freeze
+
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'walker2d_v5.xml'), healthy_z_range: (0.8..2.0),
                      healthy_angle_range: (-1.0..1.0), **options)
         super

@@ -5,6 +5,9 @@ module RbMuJoCoGymAI
     # Dłoń obraca i przesuwa trzymany przedmiot. Cel to położenie (3 liczby) i kwaternion (4 liczby).
     class HandManipulateEnv < HandEnv
       OBJECT = 'object:joint'
+      TARGET = 'target:joint'
+      TOUCH_COLOR = [1.0, 0.0, 0.0, 0.5].freeze
+      NO_TOUCH_COLOR = [0.0, 0.5, 0.0, 0.2].freeze
       TARGET_RANGE = [[-0.04, -0.06, 0.0], [0.04, 0.02, 0.06]].freeze
       POSITIONS = %w[ignore fixed random].freeze
       ROTATIONS = %w[ignore fixed xyz z parallel].freeze
@@ -85,6 +88,23 @@ module RbMuJoCoGymAI
 
       def observation_values
         simulation.robot_state.flatten + simulation.joint_qvel(OBJECT) + achieved_goal + touch_values
+      end
+
+      # Przezroczysta kopia przedmiotu w położeniu docelowym i czujniki dotyku: czerwone, gdy coś ich dotyka.
+      def prepare_image(data)
+        # Położenie nie jest celem, więc kopia stoi obok i nie zasłania przedmiotu.
+        position = @target_position == 'ignore' ? Vec.add(goal.first(3), [0.15, 0.0, 0.0]) : goal.first(3)
+        simulation.qpos_range(TARGET).zip(position + goal.last(4)) { |index, value| data.qpos[index] = value }
+        simulation.qvel_range(TARGET).each { |index| data.qvel[index] = 0.0 }
+        super
+        color_touch_sensors(data) if @touch_mode
+      end
+
+      def color_touch_sensors(data)
+        @touch_sites ||= touch_sensors.map { |index| model.sensor_objid[index] }
+        touch_sensors.zip(@touch_sites) do |sensor, site|
+          model.site_rgba.row(site).replace(data.sensordata[sensor].zero? ? NO_TOUCH_COLOR : TOUCH_COLOR)
+        end
       end
 
       def touch_values

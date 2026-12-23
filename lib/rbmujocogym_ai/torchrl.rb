@@ -28,7 +28,9 @@ module RbMuJoCoGymAI
     module_function
 
     # Środowisko RbTorchRLAI::Envs::GymLikeEnv. Obserwacje mają typ dtype, a akcje granice z action_space.
-    def wrap(env, seed: nil, dtype: :float32)
+    # from_pixels: dodaje obraz pod kluczem :pixels (Wrappers::PixelObservation).
+    def wrap(env, seed: nil, dtype: :float32, from_pixels: false)
+      env = Wrappers::PixelObservation.new(env) if from_pixels
       RbTorchRLAI::Envs::GymLikeEnv.new(SymbolKeys.new(env), seed: seed, action_spec: spec(env.action_space, dtype),
                                                              observation_spec: spec(env.observation_space, dtype))
     end

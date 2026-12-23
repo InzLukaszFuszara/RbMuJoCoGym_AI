@@ -4,6 +4,8 @@ module RbMuJoCoGymAI
   module Envs
     # Dwunożny gepard biegnie w prawo. Odpowiednik HalfCheetah-v5.
     class HalfCheetahEnv < LocomotionEnv
+      CAMERA = { distance: 4.0 }.freeze
+
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'half_cheetah.xml'), forward_reward_weight: 1.0,
                      ctrl_cost_weight: 0.1, reset_noise_scale: 0.1, exclude_position: true)
         @weights = { forward: forward_reward_weight, ctrl: ctrl_cost_weight }

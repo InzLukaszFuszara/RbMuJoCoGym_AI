@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń naciska klamkę i otwiera drzwi.
     class AdroitDoorEnv < AdroitEnv
+      CAMERA = { distance: 1.5, azimuth: 90.0 }.freeze
       HANDLE = 'S_handle'
       OPEN_ANGLE = 1.35
       POSITION_RANGE = [[-0.3, 0.25, 0.252], [-0.2, 0.35, 0.35]].freeze

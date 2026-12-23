@@ -64,6 +64,8 @@ module RbMuJoCoGymAI
 
     # Ramię o siedmiu stawach przesuwa walec do celu. Odpowiednik Pusher-v5.
     class PusherEnv < ArmEnv
+      CAMERA = { distance: 4.0 }.freeze
+
       def initialize(model_path: RbMuJoCoGymAI.asset('mujoco', 'pusher_v5.xml'), reward_near_weight: 0.5,
                      reward_dist_weight: 1.0, reward_control_weight: 0.1)
         @weights = { near: reward_near_weight, dist: reward_dist_weight, ctrl: reward_control_weight }

@@ -16,11 +16,13 @@ class ReadmeTest < GymTest
       examples.each { |code| scope.module_eval(code, 'README.md') }
     end
     assert_equal "[10]\ntrue\n[5]\n0.0\n[2]\n2\n[:agent_0, :agent_1, :agent_2, :agent_3]\n4\n" \
-                 "[50, 1]\n[250]\n[5, 2, 3]\n", output
+                 "[240, 320, 3]\n[50, 1]\n[250]\n[5, 2, 3]\n[3, 3, 64, 64]\n", output
+  rescue Gym::RenderingError => e
+    skip e.message
   end
 
   def test_every_link_to_a_file_exists
-    %w[README.md ROADMAP.md CHANGELOG.md].each do |name|
+    %w[README.md ROADMAP.md CHANGELOG.md VISUAL.md KNOWLEDGE.md].each do |name|
       read(name).scan(/\]\(([^)#:]+)\)/).flatten.each { |link| assert_path_exists File.join(ROOT, link) }
     end
   end

@@ -19,7 +19,7 @@ Każda wersja jest gotowa, gdy:
 | [0.4.0](#040--adroit-hand) | Adroit Hand | gotowa |
 | [0.5.0](#050--franka-kitchen-i-połączenia) | Franka Kitchen i połączenia | gotowa |
 | [0.6.0](#060--wielu-agentów) | Wielu agentów (MaMuJoCo) | gotowa |
-| [0.7.0](#070--obraz) | Obraz | planowana |
+| [0.7.0](#070--obraz) | Obraz | gotowa |
 | [0.8.0](#080--szybkość-i-dane) | Szybkość i dane | planowana |
 | [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | planowana |
 | [1.0.0](#100--stabilne-api) | Stabilne API | planowana |
@@ -69,10 +69,11 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 
 ## 0.7.0 – obraz
 
-- [ ] `render` w trybach `rgb_array` i `depth_array` przez renderer z rb_mujoco
-- [ ] Znaczniki celu w Fetch, Shadow Hand i labiryntach
-- [ ] Tryb `human` w oknie jako część opcjonalna
-- [ ] Przykład: uczenie z obrazu
+- [x] `render` w trybach `rgb_array` i `depth_array` przez renderer z rb_mujoco
+- [x] Znaczniki celu w Fetch, Shadow Hand i labiryntach
+- [x] Tryb `human` w oknie jako część opcjonalna
+- [x] Testy wizualne okna według [VISUAL.md](VISUAL.md)
+- [x] Przykład: uczenie z obrazu
 
 ## 0.8.0 – szybkość i dane
 

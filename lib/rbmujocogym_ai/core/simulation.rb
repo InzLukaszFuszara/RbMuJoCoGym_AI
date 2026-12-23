@@ -85,6 +85,10 @@ module RbMuJoCoGymAI
       end
     end
 
+    # Zakresy indeksów stawu w qpos i qvel.
+    def qpos_range(name) = joint_range(name, :jnt_qposadr, QPOS_SIZES)
+    def qvel_range(name) = joint_range(name, :jnt_dofadr, QVEL_SIZES)
+
     def joint_qpos(name) = read(qpos, qpos_range(name))
     def joint_qvel(name) = read(qvel, qvel_range(name))
     def set_joint_qpos(name, values) = write(qpos, qpos_range(name), values)
@@ -159,9 +163,6 @@ module RbMuJoCoGymAI
 
       @weld_ids ||= (0...model.neq).select { |index| model.eq_type[index] == MuJoCo::MJEQ_WELD }
     end
-
-    def qpos_range(name) = joint_range(name, :jnt_qposadr, QPOS_SIZES)
-    def qvel_range(name) = joint_range(name, :jnt_dofadr, QVEL_SIZES)
 
     def joint_range(name, address, sizes)
       (@ranges ||= {})[[address, name]] ||= begin

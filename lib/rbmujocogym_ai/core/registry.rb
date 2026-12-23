@@ -32,11 +32,18 @@ module RbMuJoCoGymAI
   module_function
 
   # Tworzy środowisko z rejestru. kwargs zastępują zarejestrowane opcje, np. reward_type: 'dense'.
-  # max_episode_steps: false wyłącza limit kroków.
+  # max_episode_steps: false wyłącza limit kroków. Opcje obrazu, np. render_mode: 'rgb_array', opisuje
+  # Rendering::Options. Z render_mode: 'human' każdy reset i step rysuje klatkę w oknie.
   def make(id, max_episode_steps: nil, **kwargs)
     spec = Registry.spec(id)
-    env = spec.entry_point.new(**spec.kwargs, **kwargs)
+    kwargs = spec.kwargs.merge(kwargs)
+    # Własne środowiska bez modułu Renderable dostają wszystkie opcje bez zmian.
+    names = spec.entry_point.include?(Rendering::Renderable) ? Rendering::Options::NAMES : []
+    rendering = Rendering::Options.new(**kwargs.slice(*names))
+    env = spec.entry_point.new(**kwargs.except(*names))
     env.spec = spec
+    env.rendering = rendering if names.any?
+    env = Wrappers::HumanRendering.new(env) if rendering.render_mode == 'human'
     limit = max_episode_steps.nil? ? spec.max_episode_steps : max_episode_steps
     limit ? Wrappers::TimeLimit.new(env, max_episode_steps: limit) : env
   end

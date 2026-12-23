@@ -12,4 +12,7 @@ module RbMuJoCoGymAI
 
   # MuJoCo nie wczytało modelu.
   class ModelError < Error; end
+
+  # Nie można narysować obrazu, np. brakuje biblioteki OpenGL lub ekranu.
+  class RenderingError < Error; end
 end

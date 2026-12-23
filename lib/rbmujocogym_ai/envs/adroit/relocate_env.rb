@@ -4,6 +4,7 @@ module RbMuJoCoGymAI
   module Envs
     # Dłoń podnosi piłkę i przenosi ją do celu.
     class AdroitRelocateEnv < AdroitEnv
+      CAMERA = { distance: 1.5, azimuth: 90.0 }.freeze
       BALL = 'Object'
       TARGET = 'target'
       BALL_JOINTS = %w[OBJTx OBJTy OBJTz].freeze

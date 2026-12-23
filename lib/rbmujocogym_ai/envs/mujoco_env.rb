@@ -3,8 +3,10 @@
 module RbMuJoCoGymAI
   # Środowiska oparte na symulacji MuJoCo.
   module Envs
-    # Wspólna część środowisk z symulacją: dostęp do niej, czas kroku i zamykanie.
+    # Wspólna część środowisk z symulacją: dostęp do niej, czas kroku, obraz i zamykanie.
     module Simulated
+      include Rendering::Renderable
+
       # Symulacja; po close zgłasza błąd zamiast czytać zwolnioną pamięć.
       def simulation
         raise Error, 'The environment is closed' if @simulation.closed?
@@ -17,7 +19,11 @@ module RbMuJoCoGymAI
 
       # Czas jednego kroku środowiska w sekundach.
       def dt = simulation.timestep * @frame_skip
-      def close = @simulation.close
+
+      def close
+        super
+        @simulation.close
+      end
     end
 
     # Odpowiednik gymnasium.envs.mujoco.MujocoEnv: krok ustawia sterowanie i wykonuje frame_skip kroków symulacji.

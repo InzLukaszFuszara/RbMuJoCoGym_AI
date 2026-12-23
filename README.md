@@ -6,7 +6,7 @@ do Ruby: środowiska robotyczne do uczenia ze wzmocnieniem. Symulację liczy MuJ
 [rbtorch_ai](https://rubygems.org/gems/rbtorch_ai). Python nie jest potrzebny.
 
 Dla tego samego ziarna i tych samych akcji środowiska dają te same przebiegi co Gymnasium-Robotics 1.4.3
-([szczegóły](#zgodność-z-gymnasium-robotics)). Gem nie rysuje jeszcze obrazu. Kolejne wersje
+([szczegóły](#zgodność-z-gymnasium-robotics)). Kolejne wersje
 opisuje [ROADMAP.md](ROADMAP.md).
 
 ## Instalacja
@@ -22,8 +22,10 @@ Gem nie jest jeszcze opublikowany na rubygems.org, więc zbuduj go z repozytoriu
 
 ```sh
 gem build rbmujocogym_ai.gemspec
-gem install rbmujocogym_ai-0.6.0.gem
+gem install rbmujocogym_ai-0.7.0.gem
 ```
+
+Do rysowania obrazu potrzebna jest jedna z bibliotek OpenGL: EGL, GLFW albo OSMesa. Okno na żywo wymaga GLFW i ekranu.
 
 ## Pierwsze kroki
 
@@ -137,6 +139,36 @@ env.close
 steruje całym robotem. Własny podział przyjmuje opcja `factorization:` (`Envs::Factorization` z elementami `Envs::Node`).
 `state` zwraca pełny stan, a metody `map_…` przeliczają akcje i obserwacje między agentami a całym robotem.
 
+## Obraz
+
+```ruby
+require 'tmpdir'
+
+env = RbMuJoCoGymAI.make('FetchPush-v4', render_mode: 'rgb_array', width: 320, height: 240)
+env.reset(seed: 0)
+image = env.render
+p image.sizes # [240, 320, 3]
+RbMuJoCoGymAI::Rendering.save_png(image, File.join(Dir.tmpdir, 'fetch.png'))
+env.close
+```
+
+| `render_mode` | Wynik `render` |
+| --- | --- |
+| `rgb_array` | tensor `uint8` [wysokość, szerokość, 3] |
+| `depth_array` | tensor `float32` [wysokość, szerokość], od 0 (blisko) do 1 (daleko), nieliniowo jak w buforze OpenGL |
+| `rgbd_tuple` | tablica z oboma powyższymi |
+| `human` | okno, w którym każdy `reset` i `step` rysuje klatkę; wynikiem jest `nil` |
+
+W oknie lewy przycisk myszy obraca kamerę, prawy ją przesuwa, a kółko przybliża. Tab przełącza kamery modelu, a Esc
+zamyka okno. Środowisko działa potem dalej, już bez obrazu.
+
+`camera_name:` albo `camera_id:` wybiera kamerę z modelu. `default_camera_config:` zmienia ustawienia kamery swobodnej:
+`distance`, `azimuth`, `elevation` i `lookat`, a `trackbodyid: 1` każe jej podążać za ciałem o tym numerze. Znacznik celu
+jest rysowany na kopii stanu, więc obraz nie zmienia przebiegu symulacji.
+
+Zmienna `MUJOCO_GL` wybiera bibliotekę: `egl`, `glfw` albo `osmesa` (rysowanie na procesorze). Bez niej gem bierze pierwszą,
+która działa. Wszystkie wywołania `render` jednego środowiska muszą pochodzić z jednego wątku, a zasoby zwalnia `close`.
+
 ## Uczenie z RbTorchRL_AI
 
 `RbMuJoCoGymAI::TorchRL.wrap` zamienia środowisko na `EnvBase` z gema
@@ -165,13 +197,23 @@ p team.rollout(5)[:agents, :action].sizes # [5, 2, 3]
 team.close
 ```
 
-Wyniki jednego przebiegu na jednym wątku CPU. Inne ziarno daje inny wynik.
+`from_pixels: true` dodaje do obserwacji obraz `:pixels` [kanały, wysokość, szerokość] w trybie `render_mode`:
+
+```ruby
+source = RbMuJoCoGymAI.make('FetchReach-v4', render_mode: 'rgb_array', width: 64, height: 64)
+camera = RbMuJoCoGymAI::TorchRL.wrap(source, seed: 0, from_pixels: true)
+p camera.rollout(3)[:pixels].sizes # [3, 3, 64, 64]
+camera.close
+```
+
+Wyniki jednego przebiegu na jednym wątku CPU (uczenie z obrazu na dwóch). Inne ziarno daje inny wynik.
 
 | Przykład | Metoda | Czas | Wynik |
 | --- | --- | --- | --- |
 | `ruby -Ilib examples/her_fetch_reach.rb` | SAC z HER (RbTorchRL_AI) | 72 s | osiągnięte cele: 0% przed uczeniem, 100% po 20 epizodach |
 | `ruby -Ilib examples/ppo_point_maze.rb` | PPO (RbTorchRL_AI) | 180 s | odległość od celu na końcu epizodu: 2,62 m przed uczeniem, 0,09 m po |
 | `ruby -Ilib examples/mappo_half_cheetah.rb` | MAPPO (RbTorchRL_AI) | 157 s | dwaj agenci sterujący nogami geparda: suma nagród w epizodzie -15 przed uczeniem, 57 po |
+| `ruby -Ilib examples/bc_from_pixels.rb` | naśladowanie nauczyciela, DAgger (RbTorchRL_AI) | 55 s | polityka widzi cel tylko na obrazie z kamery: 0% osiągniętych celów przed uczeniem, 100% po (20 prób) |
 | `ruby -Ilib examples/grpo_fetch_reach.rb` | SFT i GRPO (RbTransformersRL_AI) | 59 s | trzy polecenia modelu językowego przybliżają chwytak średnio o 1,8 cm, przed GRPO oddalały o 2,4 cm; wzorcowe polecenia dają 4,3 cm |
 
 Przykład GRPO korzysta z gema [rbtransformersrl_ai](https://rubygems.org/gems/rbtransformersrl_ai). Gema rbtorchrl_ai
@@ -210,6 +252,10 @@ Plik `test/fixtures/gymnasium_robotics.json` zawiera wyniki oryginału 1.4.3 z M
 bo kontakty wzmacniają błędy zaokrągleń. Losowanie odtwarza generator NumPy. Plik tworzy
 `tools/gymnasium_robotics_reference.py`.
 
+Obrazy też są zgodne: przy rysowaniu przez OSMesa 20 z 22 sprawdzonych środowisk różni się od oryginału najwyżej
+pojedynczymi jednostkami koloru. W `AdroitHandDoor-v2` różni się 170 pikseli na nakładających się powierzchniach drzwi, a w
+`InvertedDoublePendulum-v5` kamera jest bliżej. Pomniejszone wzorce do testów tworzy `tools/gymnasium_robotics_images.py`.
+
 Celowe różnice:
 
 - `info[:is_success]` i `info[:success]` to `true` albo `false`, bo w Ruby liczba 0.0 jest prawdą.
@@ -217,6 +263,8 @@ Celowe różnice:
 - W dłoni działają `relative_control` oraz stały cel obrotu, które w oryginale są uszkodzone.
 - Zapisany stan Adroit przyjmują `env_state=` i `reset(options: { initial_state: ... })`.
 - Lista zadań kuchni zachowuje podaną kolejność.
+- Kamera `InvertedDoublePendulum-v5` ma ustawienia, które oryginał zapisuje, ale ich nie używa.
+- Fetch ma też tryb `depth_array`, którego oryginał nie udostępnia. Kółko myszy przybliża przy obrocie w górę.
 - Są tylko najnowsze wersje środowisk, bez starszych opartych na `mujoco_py`.
 - W MaMuJoCo poprawione są błędy oryginału: w `CoupledHalfCheetah` agent 0 widział stawy drugiego geparda,
   w `ManySegmentAnt` indeksy stawów były przesunięte, a segmenty niepołączone, w `Pusher` dwa stawy miały tę samą nazwę.
@@ -239,8 +287,12 @@ Celowe różnice:
 ```sh
 bundle install
 bundle exec rake          # testy i RuboCop
-bundle exec rake examples # wszystkie przykłady, około 8 minut
+bundle exec rake examples # wszystkie przykłady, około 9 minut
 ```
+
+Testy obrazu potrzebują OSMesa (`apt install libosmesa6`), a testy okna GLFW i ekranu, np. `xvfb-run -a bundle exec rake`. Bez
+nich są pomijane. Okno sprawdza się też na zrzutach ekranu, według [VISUAL.md](VISUAL.md). Spis zasad jest w
+[KNOWLEDGE.md](KNOWLEDGE.md).
 
 Testy ROS 2 używają emulatora. Z zainstalowanym ROS 2 uruchom je przez `ROS2=1 bundle install`, a potem
 `RBROS2_BACKEND=ros2 bundle exec rake test`.

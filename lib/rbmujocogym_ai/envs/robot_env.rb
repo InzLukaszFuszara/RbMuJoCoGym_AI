@@ -68,6 +68,12 @@ module RbMuJoCoGymAI
 
       def after_step; end
 
+      # Oryginał przelicza stan przed narysowaniem, bo po kroku położenia brył są spóźnione o jeden krok symulacji.
+      def prepare_image(data) = MuJoCo.mj_forward(model, data)
+
+      # Pokazuje znacznik w podanym punkcie.
+      def show_site(data, name, position) = data.site_xpos.row(simulation.id(:site, name)).replace(position)
+
       def remember_initial_state
         @initial_time = data.time
         @initial_qpos = simulation.qpos.to_a

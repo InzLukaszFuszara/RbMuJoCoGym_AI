@@ -9,6 +9,58 @@ module RbMuJoCoGymAI
       def unwrapped = env.unwrapped
     end
 
+    # Rysuje klatkę w oknie po każdym reset i step.
+    class HumanRendering < Wrapper
+      def reset(seed: nil, options: nil) = env.reset(seed: seed, options: options).tap { env.render }
+      def step(action) = env.step(action).tap { env.render }
+    end
+
+    # Dodaje do obserwacji obraz pod kluczem :pixels, w trybie render_mode podanym w make. Jest to tensor float32
+    # [kanały, wysokość, szerokość]: 3 kanały kolorów od 0 do 1, 1 kanał głębi albo 4 kanały dla rgbd_tuple.
+    # Obserwacja, która była tensorem, trafia pod klucz :observation.
+    class PixelObservation < Wrapper
+      CHANNELS = { 'rgb_array' => 3, 'depth_array' => 1, 'rgbd_tuple' => 4 }.freeze
+
+      attr_reader :observation_space
+
+      def initialize(env)
+        super
+        channels = CHANNELS.fetch(env.render_mode) do |mode|
+          raise ArgumentError, "Pixels need render_mode #{CHANNELS.keys.join(', ')}, got #{mode.inspect}"
+        end
+        shape = [channels, env.rendering.height, env.rendering.width]
+        spaces = env.observation_space.is_a?(Spaces::Dict) ? env.observation_space.spaces : nil
+        spaces ||= { observation: env.observation_space }
+        @observation_space = Spaces::Dict.new(spaces.merge(pixels: Spaces::Box.new(0.0, 1.0, shape: shape,
+                                                                                             dtype: :float32)))
+      end
+
+      def reset(seed: nil, options: nil)
+        observation, info = env.reset(seed: seed, options: options)
+        [with_pixels(observation), info]
+      end
+
+      def step(action)
+        observation, *rest = env.step(action)
+        [with_pixels(observation), *rest]
+      end
+
+      private
+
+      def with_pixels(observation)
+        observation = { observation: observation } unless observation.is_a?(Hash)
+        observation.merge(pixels: RbTorchAI.cat(render_images.map { |image| channels(image) }, 0))
+      end
+
+      def render_images = env.render_mode == 'rgbd_tuple' ? env.render : [env.render]
+
+      def channels(image)
+        return image.unsqueeze(0) if image.sizes.size == 2
+
+        image.permute([2, 0, 1]).to(:float32) / 255.0
+      end
+    end
+
     # Przerywa epizod (truncated) po max_episode_steps krokach i pilnuje kolejności reset i step.
     class TimeLimit < Wrapper
       attr_reader :max_episode_steps, :elapsed_steps
