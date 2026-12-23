@@ -8,6 +8,7 @@ if RUBY_VERSION >= '3.2'
   require 'rbmujocogym_ai/ros2'
 
   # Raz na proces: ponowne RbROS2.init usuwa kontekst, z którego korzystają węzły jeszcze niezwolnione przez GC.
+  # Dlatego węzeł w każdym teście ma nazwę testu, inaczej odpowiadałaby też usługa z poprzedniego.
   Minitest.after_run { RbROS2.shutdown if RbROS2.ok? }
 
   class Ros2Test < GymTest
@@ -90,9 +91,9 @@ if RUBY_VERSION >= '3.2'
 
     def test_camera
       start('FetchReach-v4', camera_every: 2, render_mode: 'rgbd_tuple', width: 160, height: 120)
-      images = collect('sensor_msgs/msg/Image', '/rbmujocogym/camera/image_raw')
-      depths = collect('sensor_msgs/msg/Image', '/rbmujocogym/camera/depth/image_raw')
-      infos = collect('sensor_msgs/msg/CameraInfo', '/rbmujocogym/camera/camera_info')
+      images = collect('sensor_msgs/msg/Image', "/#{name}/camera/image_raw")
+      depths = collect('sensor_msgs/msg/Image', "/#{name}/camera/depth/image_raw")
+      infos = collect('sensor_msgs/msg/CameraInfo', "/#{name}/camera/camera_info")
       3.times { act([0.0] * 4) }
       assert_equal [1, 1, 1], [images, depths, infos].map(&:size)
       color = images.first
@@ -157,15 +158,15 @@ if RUBY_VERSION >= '3.2'
 
     def start(id, **options)
       env = Gym.make(id, **options.except(*NODE_OPTIONS))
-      @server = Gym::Ros2::EnvNode.new(env, seed: 0, **options.slice(*NODE_OPTIONS))
+      @server = Gym::Ros2::EnvNode.new(env, name: name, seed: 0, **options.slice(*NODE_OPTIONS))
       @executor.add_node(@server.node)
-      @actions = @client.create_publisher(ARRAY, '/rbmujocogym/action', 10)
-      @reset = @client.create_client('std_srvs/srv/Trigger', '/rbmujocogym/reset')
+      @actions = @client.create_publisher(ARRAY, "/#{name}/action", 10)
+      @reset = @client.create_client('std_srvs/srv/Trigger', "/#{name}/reset")
     end
 
     def listen(type, *topics)
       topics.each do |topic|
-        @subscriptions << @client.create_subscription(type, "/rbmujocogym/#{topic}", 10) do |message|
+        @subscriptions << @client.create_subscription(type, "/#{name}/#{topic}", 10) do |message|
           @received[topic] << (type == ARRAY ? message.data.to_a : message.data)
         end
       end
