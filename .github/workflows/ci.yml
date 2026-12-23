@@ -8,7 +8,7 @@ on:
         description: Platforma
         type: choice
         default: all
-        options: [all, linux-x64, linux-arm64, ros2, minari, windows]
+        options: [all, linux-x64, linux-arm64, ros2, minari, windows, diag]
       ruby:
         description: Ruby na Linuksie bez ROS 2
         type: choice
@@ -183,3 +183,18 @@ jobs:
           $tests = 'core', 'engine', 'envs', 'multi_agent', 'random', 'reference', 'ros2', 'rotations', 'spaces', 'torchrl', 'vector'
           $files = ($tests | ForEach-Object { "require './test/${_}_test'" }) -join '; '
           ruby -W0 -Ilib -Itest -e $files
+
+  # Tymczasowe: szuka źródła różnicy nagrody w oryginale na Windows.
+  diag:
+    if: inputs.platform == 'diag'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python -m pip install -q gymnasium==1.4.0 gymnasium-robotics==1.4.3 "mujoco==$MUJOCO_VERSION"
+          python tools/diag.py
+          python -B -W ignore tools/gymnasium_robotics_reference.py test/fixtures/gymnasium_robotics.json
+          python tools/diag.py
