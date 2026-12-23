@@ -133,7 +133,7 @@ jobs:
         run: |
           python -m pip download "mujoco-core==$MUJOCO_VERSION" --no-deps --only-binary=:all: \
             --platform win_amd64 --python-version 313 -d mujoco/wheels
-          unzip -qo mujoco/wheels/*.whl -d mujoco
+          python -m zipfile -e mujoco/wheels/*.whl mujoco
           echo "MUJOCO_LIB=$(cygpath -m "$PWD/mujoco/mujoco/mujoco.dll")" >> "$GITHUB_ENV"
       - name: Ruby, LibTorch i gemy
         shell: pwsh
