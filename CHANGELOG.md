@@ -8,6 +8,13 @@ Zmiany w repozytorium, gem pozostaje ten sam.
   10 średnio zaawansowanych i 5 eksperckich. Strona jest w `docs`, jej źródła w [tutorials](tutorials/README.md).
 - CI ma zadanie `tutorials`: instaluje gem według strony i wykonuje każdy tutorial.
 
+## 1.0.3
+
+- Program, który nie zamknął środowiska z `make_vec`, nie kończy się już awarią Ruby. Wątki MuJoCo zatrzymują się
+  przed usunięciem biblioteki z pamięci. Wcześniej awaria zdarzała się rzadko, głównie na obciążonym komputerze.
+- Nieużywane środowisko z `make_vec` zwalnia wątki i pamięć zestawu symulacji także bez `close`.
+- `close` w procesie potomnym (`fork`) nie czeka już bez końca na wątki, które ma tylko proces nadrzędny.
+
 ## 1.0.2
 
 - Sprawdzona zgodność z każdą wersją Ruby od 3.1 do 4.0: testy na Linuksie, Windows i z ROS 2, wszystkie przykłady oraz

@@ -24,8 +24,8 @@ Obraz pod krokiem opisuje pole `image`. Plik PNG zapisuje kod kroku, a `--write`
 
 Nie wypisuj w kodzie wartości zależnych od procesora, liczby wątków lub wersji Ruby: surowych liczb losowych, wyników uczenia
 ani całych obiektów Hash. Zamiast nich wypisz wartość zaokrągloną albo wynik porównania z zapasem. Środowisko z `make_vec`
-zamykaj przez `at_exit { envs.close }`: gdy program skończy się z działającymi wątkami MuJoCo, Ruby czasem kończy się
-awarią (3 razy na 150 prób w teście obciążeniowym).
+zamykaj przez `at_exit { envs.close }`: w wersjach gema do 1.0.2 program, który skończył się z działającymi wątkami
+MuJoCo, czasem kończył się awarią Ruby (3 razy na 150 prób w teście obciążeniowym).
 
 ## Testy
 
