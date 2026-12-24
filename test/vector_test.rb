@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'open3'
+require 'rbconfig'
 
 class VectorEnvTest < GymTest
   # Własne środowisko bez symulacji i ze stanem w tensorach.
@@ -173,5 +175,65 @@ class VectorEnvTest < GymTest
       env.reset
       assert_raises(ArgumentError) { env.step([0.0] * 6) }
     end
+  end
+
+  # Program bez close w osobnym procesie. Każde usunięcie zestawu, czyli koniec jego wątków, wypisuje wiersz "deleted".
+  def run_unclosed(code)
+    setup = <<~RUBY
+      require 'rbmujocogym_ai'
+      MuJoCo.singleton_class.prepend(Module.new do
+        def mjb_delete_batch(batch) = super.tap { $stdout.syswrite("deleted\n") }
+      end)
+      # Wątki powstają przy pierwszym kroku.
+      def start
+        RbMuJoCoGymAI.make_vec('PointMaze_UMaze-v3', 2, threads: 2).tap do |envs|
+          envs.reset(seed: 0)
+          envs.step([[0.0, 0.0]] * 2)
+        end
+      end
+    RUBY
+    library = File.expand_path('../lib', __dir__)
+    output, status = Open3.capture2e(RbConfig.ruby, '-W0', '-I', library, '-e', setup + code)
+    assert_predicate status, :success?, output
+    output.split
+  end
+
+  # Wątki muszą skończyć się, zanim Ruby usunie z pamięci bibliotekę MuJoCo. Inaczej program czasem kończy się awarią.
+  def test_threads_end_with_the_program
+    assert_equal %w[end deleted], run_unclosed("$envs = start\n$stdout.syswrite(\"end\\n\")")
+  end
+
+  def test_threads_end_after_exit
+    assert_equal %w[deleted], run_unclosed("$envs = start\nexit")
+  end
+
+  def test_closed_threads_do_not_end_again
+    assert_equal %w[deleted end], run_unclosed("$envs = start\n2.times { $envs.close }\n$stdout.syswrite(\"end\\n\")")
+  end
+
+  def test_unused_envs_end_their_threads
+    code = <<~RUBY
+      def leave(count) = count.times { start }
+      leave(5)
+      GC.start
+      $stdout.syswrite("end\n")
+    RUBY
+    output = run_unclosed(code)
+
+    assert_equal 5, output.count('deleted')
+    assert_operator output.index('end'), :>, 0, 'GC should delete unused batches'
+  end
+
+  # Proces potomny nie ma wątków rodzica, więc nie może na nie czekać.
+  def test_forked_process_leaves_the_threads_of_its_parent
+    skip 'fork is not available' unless Process.respond_to?(:fork)
+    code = <<~RUBY
+      $envs = start
+      child = fork { $stdout.syswrite("child\n") }
+      50.times { break if Process.wait(child, Process::WNOHANG); sleep 0.2 }
+      $stdout.syswrite($?&.success? ? "ended\n" : "hangs\n")
+      Process.kill(:KILL, child) unless $?
+    RUBY
+    assert_equal %w[child ended deleted], run_unclosed(code)
   end
 end

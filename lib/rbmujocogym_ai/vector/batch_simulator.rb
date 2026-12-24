@@ -24,10 +24,22 @@ module RbMuJoCoGymAI
       @simulations = simulations
       @threads = (threads || Etc.nprocessors).clamp(1, simulations.size)
       @times = { parallel: [], direct: [] } unless threads
+      @memory = []
+      ObjectSpace.define_finalizer(self, self.class.release(@memory))
       # Modele mogą się różnić wartościami, np. położeniem celu, ale nie budową.
       return if simulations.map { |simulation| sizes(simulation.model) }.uniq.size == 1
 
       raise ArgumentError, 'Simulations need models of the same structure'
+    end
+
+    # Usuwa zestaw i kończy jego wątki dokładnie raz: z close albo przy usuwaniu obiektu, także na końcu programu.
+    # Ruby usuwa wtedy z pamięci bibliotekę MuJoCo, a wątek, który jeszcze w niej działa, kończy program awarią.
+    def self.release(memory)
+      proc do
+        batch, process = memory.shift(2)
+        # Po fork wątki ma tylko proces, który je utworzył. W innym mjb_deleteBatch czekałoby na nie bez końca.
+        MuJoCo.mjb_delete_batch(batch) if batch && process == Process.pid
+      end
     end
 
     # steps: { numer symulacji => liczba kroków }.
@@ -39,7 +51,7 @@ module RbMuJoCoGymAI
     end
 
     def close
-      MuJoCo.mjb_delete_batch(@batch) if @batch
+      self.class.release(@memory).call
       @batch = nil
     end
 
@@ -82,6 +94,7 @@ module RbMuJoCoGymAI
         created = MuJoCo.mjb_make_batch(@simulations.first.model, @simulations.size, config, message, 1000)
         raise Error, "Cannot create a batch of simulations: #{message}" if created.nil? || created.null?
 
+        @memory.push(created, Process.pid)
         use_models(created)
         @state = MuJoCo.mjb_state(created).then { |state| state.respond_to?(:to_ptr) ? state.to_ptr : state }
         @row_bytes = MuJoCo.mjb_nstate(created) * DoubleView::BYTES

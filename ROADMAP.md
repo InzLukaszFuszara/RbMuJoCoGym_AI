@@ -24,6 +24,7 @@ Każda wersja jest gotowa, gdy:
 | [0.9.0](#090--ros-2-i-platformy) | ROS 2 i platformy | gotowa |
 | [1.0.0](#100--stabilne-api) | Stabilne API | wydana |
 | [1.0.2](#102--zgodność-z-ruby-31-40) | Zgodność z Ruby 3.1–4.0 | wydana |
+| [1.0.3](#103--koniec-programu-bez-close) | Koniec programu bez `close` | gotowa |
 | [Tutoriale](#tutoriale) | 35 lekcji po polsku i po angielsku | czekają na publikację |
 
 Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
@@ -104,6 +105,12 @@ Wersje od 0.1.0 do 0.5.0 powstały razem i zostaną wydane jako 0.5.0.
 - [x] Wszystkie przykłady na każdej z tych wersji
 - [x] Czysta instalacja gema na każdej z tych wersji
 - [x] Brak ostrzeżeń Ruby w kodzie gema (`ruby -w`)
+
+## 1.0.3 – koniec programu bez `close`
+
+- [x] Program z niezamkniętym `make_vec` kończy się bez awarii
+- [x] Nieużywane środowiska z `make_vec` zwalniają swoje wątki
+- [x] Proces potomny nie czeka na wątki rodzica
 
 ## Tutoriale
 
